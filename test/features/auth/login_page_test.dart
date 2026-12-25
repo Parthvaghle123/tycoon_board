@@ -26,8 +26,9 @@ void main() {
   testWidgets('Google sign-in opens home and sign out returns', (tester) async {
     await pumpApp(tester, auth: auth);
     await tap(tester, 'Continue with Google');
-    expect(find.text('Signed in as Asha'), findsOneWidget);
+    expect(find.text('Asha'), findsOneWidget);
 
+    await tap(tester, 'Settings');
     await tap(tester, 'Sign Out');
     expect(find.byType(LoginPage), findsOneWidget);
     expect(find.byType(HomePage), findsNothing);
@@ -36,7 +37,7 @@ void main() {
   testWidgets('guest sign-in opens home', (tester) async {
     await pumpApp(tester, auth: auth);
     await tap(tester, 'Continue as Guest');
-    expect(find.text('Signed in as Guest'), findsOneWidget);
+    expect(find.text('Guest'), findsOneWidget);
   });
 
   testWidgets('shows failures and stays silent on cancel', (tester) async {

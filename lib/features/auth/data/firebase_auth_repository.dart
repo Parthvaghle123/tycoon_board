@@ -23,6 +23,7 @@ class FirebaseAuthRepository implements AuthRepository {
             isGuest: user.isAnonymous,
             displayName: user.displayName,
             email: user.email,
+            photoUrl: user.photoURL,
           ),
   );
 

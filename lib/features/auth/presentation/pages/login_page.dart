@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/brand_logo.dart';
+import '../../../../core/widgets/night_background.dart';
 import '../providers/auth_providers.dart';
 import '../widgets/google_logo.dart';
-import '../widgets/login_background.dart';
 import '../widgets/social_button.dart';
 
 class LoginPage extends ConsumerWidget {
@@ -27,7 +27,7 @@ class LoginPage extends ConsumerWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        body: LoginBackground(
+        body: NightBackground(
           child: SafeArea(
             minimum: const EdgeInsets.only(top: 20, bottom: 20),
             child: LayoutBuilder(

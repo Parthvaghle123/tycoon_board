@@ -1,10 +1,15 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/night_background.dart';
 import '../../../auth/domain/app_user.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../widgets/home_dashboard.dart';
+import '../widgets/settings_sheet.dart';
 
-/// Placeholder destination shown once the user is signed in.
+/// Main menu shown once the user is signed in.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key, required this.user});
 
@@ -12,37 +17,47 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final textTheme = Theme.of(context).textTheme;
-    final isBusy = ref.watch(authControllerProvider).isBusy;
-    final name = user.isGuest
-        ? 'Guest'
-        : user.displayName ?? user.email ?? 'Player';
+    ref.listen(authControllerProvider, (_, next) {
+      if (next.message case final message?) _showMessage(context, message);
+    });
 
-    return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Tycoon Board', style: textTheme.displaySmall),
-              const SizedBox(height: 8),
-              Text(
-                'Signed in as $name',
-                textAlign: TextAlign.center,
-                style: textTheme.bodyLarge,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      // The cards have a fixed size, so limit how far the text can grow.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.2,
+        child: Scaffold(
+          body: NightBackground(
+            child: SafeArea(
+              child: HomeDashboard(
+                user: user,
+                onComingSoon: (feature) =>
+                    _showMessage(context, '$feature is coming soon.'),
+                onSettings: () => _openSettings(context, ref),
               ),
-              const SizedBox(height: 24),
-              OutlinedButton(
-                onPressed: isBusy
-                    ? null
-                    : ref.read(authControllerProvider.notifier).signOut,
-                child: const Text('Sign Out'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _openSettings(BuildContext context, WidgetRef ref) async {
+    final signOut = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (_) => SettingsSheet(user: user),
+    );
+    if ((signOut ?? false) && context.mounted) {
+      await ref.read(authControllerProvider.notifier).signOut();
+    }
+  }
+
+  static void _showMessage(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
   }
 }

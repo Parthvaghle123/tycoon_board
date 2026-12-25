@@ -17,7 +17,12 @@ abstract final class AppTheme {
     textTheme: TextTheme(
       displaySmall: _style(36, 700, 1.15),
       headlineMedium: _style(30, 700, 1.2),
+      titleLarge: _style(20, 700, 1.2),
+      titleMedium: _style(17, 700, 1.2),
+      titleSmall: _style(15, 700, 1.2),
       bodyLarge: _style(17, 500, 1.4, AppColors.textSecondary),
+      bodyMedium: _style(14, 500, 1.3, AppColors.textSecondary),
+      bodySmall: _style(12, 500, 1.2, AppColors.textSecondary),
       labelLarge: _style(18, 600, 1.2),
     ),
   );

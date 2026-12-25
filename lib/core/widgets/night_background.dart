@@ -1,20 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import '../theme/app_colors.dart';
 
 /// Night sky with a purple light behind the board and a few sparkles.
-class LoginBackground extends StatelessWidget {
-  const LoginBackground({super.key, required this.child});
+class NightBackground extends StatelessWidget {
+  const NightBackground({super.key, required this.child});
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(painter: const _LoginBackgroundPainter(), child: child);
+      CustomPaint(painter: const _NightBackgroundPainter(), child: child);
 }
 
-class _LoginBackgroundPainter extends CustomPainter {
-  const _LoginBackgroundPainter();
+class _NightBackgroundPainter extends CustomPainter {
+  const _NightBackgroundPainter();
 
   // Position as a fraction of the page, then size in logical pixels.
   static const _sparkles = [
@@ -82,7 +82,7 @@ class _LoginBackgroundPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LoginBackgroundPainter oldDelegate) => false;
+  bool shouldRepaint(_NightBackgroundPainter oldDelegate) => false;
 }
 
 /// RadialGradient sizes itself to the shorter side; stretch it to the oval.

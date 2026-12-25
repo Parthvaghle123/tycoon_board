@@ -26,6 +26,9 @@ abstract final class AppColors {
 
   static const textPrimary = Colors.white;
   static const textSecondary = Color(0xFFD5DAEE);
+  static const ink = Color(0xFF17142E);
+  static const lilac = Color(0xFFE6DEFC);
+  static const surface = Color(0xFF1A2147);
   static const divider = Color(0xFF353C62);
   static const dotInactive = Color(0xFF555C86);
 }
