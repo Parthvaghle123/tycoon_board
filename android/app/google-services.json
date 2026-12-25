@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "943757278072",
+    "project_id": "tycoon-board",
+    "storage_bucket": "tycoon-board.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:943757278072:android:1cb3ffc95e0fb9e91fe68d",
+        "android_client_info": {
+          "package_name": "com.tycoonboard.andriod"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDELekBrvkZX6qXerLxGTbQiUKWRS2yDKY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
