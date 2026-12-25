@@ -1,19 +1,24 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:tycoon_board/core/theme/app_theme.dart';
 import 'package:tycoon_board/core/widgets/game_card.dart';
+import 'package:tycoon_board/features/game/presentation/pages/game_page.dart';
 import 'package:tycoon_board/features/home/presentation/pages/home_page.dart';
 import 'package:tycoon_board/features/quick_play/domain/quick_play_mode.dart';
 import 'package:tycoon_board/features/quick_play/presentation/pages/quick_play_page.dart';
+import 'package:tycoon_board/features/quick_play/presentation/widgets/game_setup_dialog.dart';
 
 import '../../helpers/pump_app.dart';
 
 void main() {
   Future<void> pumpPage(WidgetTester tester) async {
     await tester.pumpWidget(
-      MaterialApp(theme: AppTheme.dark, home: const QuickPlayPage()),
+      ProviderScope(
+        child: MaterialApp(theme: AppTheme.dark, home: const QuickPlayPage()),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -48,18 +53,49 @@ void main() {
     }
   });
 
-  testWidgets('every mode responds to a tap', (tester) async {
+  testWidgets('every mode asks for the setup, then opens its game', (
+    tester,
+  ) async {
     await pumpPage(tester);
     for (final mode in QuickPlayMode.values) {
       await tester.ensureVisible(find.text(mode.title));
       await tester.pumpAndSettle();
       await tester.tap(find.text(mode.title));
       await tester.pumpAndSettle();
-      expect(find.text('${mode.title} is coming soon.'), findsOneWidget);
-      ScaffoldMessenger.of(tester.element(find.byType(GameCard).first))
-          .removeCurrentSnackBar();
+      expect(find.byType(GamePage), findsNothing);
+
+      await tester.tap(find.text('Unlimited'));
+      await tester.tap(find.text(r'$7,000'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Start Game'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<GamePage>(find.byType(GamePage)).setup, (
+        mode: mode,
+        rounds: null,
+        netWorthGoal: 7000,
+      ));
+
+      await tester.tap(find.byTooltip('Leave game'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GamePage), findsNothing);
     }
+  });
+
+  testWidgets('the setup offers every option and can be closed', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('Play with AI'));
+    await tester.pumpAndSettle();
+    for (final option in ['20', '30', 'Unlimited', r'$3,000', r'$5,000']) {
+      expect(find.text(option), findsOneWidget);
+    }
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GameSetupDialog), findsNothing);
+    expect(find.byType(GamePage), findsNothing);
   });
 
   for (final size in const [Size(320, 568), Size(844, 390), Size(1024, 1366)]) {
@@ -71,7 +107,9 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       await pumpPage(tester);
-      expect(find.byType(QuickPlayPage), findsOneWidget);
+      await tester.tap(find.text('Play with AI'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GameSetupDialog), findsOneWidget);
     });
   }
 }

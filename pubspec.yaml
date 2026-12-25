@@ -67,6 +67,7 @@ flutter:
 
   assets:
     - assets/onboarding/
+    - assets/trophy.webp
 
   fonts:
     - family: Baloo2

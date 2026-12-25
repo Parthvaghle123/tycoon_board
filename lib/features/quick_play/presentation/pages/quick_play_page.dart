@@ -2,10 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/app_message.dart';
 import '../../../../core/widgets/night_background.dart';
+import '../../../game/domain/game_setup.dart';
+import '../../../game/presentation/pages/game_page.dart';
 import '../../domain/quick_play_mode.dart';
 import '../widgets/ai_play_card.dart';
+import '../widgets/game_setup_dialog.dart';
 import '../widgets/player_count_card.dart';
 
 /// Lets the player choose an opponent: the AI or 2 to 4 players.
@@ -14,9 +16,16 @@ class QuickPlayPage extends StatelessWidget {
 
   static const _gap = 14.0;
 
-  void _onModeSelected(BuildContext context, QuickPlayMode mode) {
-    // TODO: Start a game in this mode once the game board exists.
-    showAppMessage(context, '${mode.title} is coming soon.');
+  Future<void> _onModeSelected(BuildContext context, QuickPlayMode mode) async {
+    final setup = await showDialog<GameSetup>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.7),
+      builder: (_) => GameSetupDialog(mode: mode),
+    );
+    if (setup == null || !context.mounted) return;
+
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => GamePage(setup: setup)));
   }
 
   @override

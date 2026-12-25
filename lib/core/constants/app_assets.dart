@@ -2,4 +2,5 @@ abstract final class AppAssets {
   static const onboardingBoard = 'assets/onboarding/onboarding_1.png';
   static const onboardingMultiplayer = 'assets/onboarding/onboarding_2.png';
   static const onboardingAi = 'assets/onboarding/onboarding_3.png';
+  static const trophy = 'assets/trophy.webp';
 }

@@ -2,7 +2,33 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 
-/// Chunky 3D game button: blue face, yellow rim and a brown edge that the
+/// Colours of a [PrimaryButton].
+enum PrimaryButtonStyle {
+  blue(
+    face: [AppColors.buttonFaceLight, AppColors.buttonFace],
+    outline: AppColors.buttonOutline,
+    edge: AppColors.buttonEdge,
+  ),
+
+  /// For leaving or giving something up.
+  red(
+    face: [Color(0xFFFF7D70), Color(0xFFDB2F3B)],
+    outline: Color(0xFF8E1626),
+    edge: Color(0xFF8A1A22),
+  );
+
+  const PrimaryButtonStyle({
+    required this.face,
+    required this.outline,
+    required this.edge,
+  });
+
+  final List<Color> face;
+  final Color outline;
+  final Color edge;
+}
+
+/// Chunky 3D game button: coloured face, yellow rim and a dark edge that the
 /// button sinks into while pressed. Animates when its [width] changes.
 class PrimaryButton extends StatefulWidget {
   const PrimaryButton({
@@ -11,6 +37,7 @@ class PrimaryButton extends StatefulWidget {
     required this.onPressed,
     this.width = double.infinity,
     this.icon,
+    this.style = PrimaryButtonStyle.blue,
   });
 
   /// Height of the raised part, without the edge and shadow below it.
@@ -26,6 +53,7 @@ class PrimaryButton extends StatefulWidget {
   final VoidCallback? onPressed;
   final double width;
   final IconData? icon;
+  final PrimaryButtonStyle style;
 
   @override
   State<PrimaryButton> createState() => _PrimaryButtonState();
@@ -63,7 +91,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                 offset: Offset(0, PrimaryButton.depth - sink),
               ),
               BoxShadow(
-                color: AppColors.buttonEdge,
+                color: widget.style.edge,
                 offset: Offset(0, PrimaryButton._edge - sink),
               ),
             ],
@@ -80,12 +108,12 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [AppColors.buttonFaceLight, AppColors.buttonFace],
+          colors: widget.style.face,
         ),
-        border: Border.all(color: AppColors.buttonOutline, width: 1.5),
+        border: Border.all(color: widget.style.outline, width: 1.5),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -111,8 +139,8 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   }
 
   Widget _buildLabel(BuildContext context) {
-    const shadows = [
-      Shadow(color: AppColors.buttonOutline, offset: Offset(0, 1.5)),
+    final shadows = [
+      Shadow(color: widget.style.outline, offset: const Offset(0, 1.5)),
     ];
 
     return Row(

@@ -1,0 +1,164 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/widgets/night_background.dart';
+import '../../domain/game_setup.dart';
+import '../../domain/game_state.dart';
+import '../providers/game_providers.dart';
+import '../widgets/game_board.dart';
+import '../widgets/game_dialogs.dart';
+import '../widgets/game_header.dart';
+import '../widgets/player_panel.dart';
+import '../widgets/turn_controls.dart';
+
+/// Plays one game with the chosen [setup].
+class GamePage extends ConsumerWidget {
+  const GamePage({super.key, required this.setup});
+
+  /// Height of everything except the board, in the compact layout.
+  static const _fixedHeight = 306.0;
+
+  /// Extra height the larger panels need.
+  static const _roomyExtra = 105.0;
+
+  final GameSetup setup;
+
+  Future<void> _confirmLeave(BuildContext context) async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (_) => const LeaveGameDialog(),
+    );
+    if ((leave ?? false) && context.mounted) Navigator.pop(context);
+  }
+
+  Future<void> _showResult(
+    BuildContext context,
+    WidgetRef ref,
+    GameState game,
+  ) async {
+    // The leave question may still be open; the game is over, so drop it.
+    final page = ModalRoute.of(context);
+    Navigator.popUntil(context, (route) => route == page);
+
+    final playAgain = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => GameOverDialog(game: game),
+    );
+    if (!context.mounted) return;
+    if (playAgain ?? false) {
+      ref.invalidate(gameControllerProvider(setup));
+    } else {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = gameControllerProvider(setup);
+    final game = ref.watch(provider);
+    ref.listen(provider, (previous, next) {
+      if (next.phase == TurnPhase.finished &&
+          previous?.phase != TurnPhase.finished) {
+        _showResult(context, ref, next);
+      }
+    });
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave(context);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.2,
+          child: Scaffold(
+            body: NightBackground(
+              child: SafeArea(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                        minWidth: constraints.maxWidth,
+                      ),
+                      child: _buildContent(
+                        context,
+                        game,
+                        constraints.biggest,
+                        ref.read(provider.notifier).roll,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    GameState game,
+    Size available,
+    VoidCallback onRoll,
+  ) {
+    final width = math.min(available.width, 640.0);
+    final boardSize = math.min(
+      width - 16,
+      math.max(available.height - _fixedHeight, 264.0),
+    );
+    final isRoomy = available.height - _fixedHeight - boardSize >= _roomyExtra;
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        SizedBox(
+          width: width,
+          child: GameHeader(game: game, onLeave: () => _confirmLeave(context)),
+        ),
+        SizedBox(width: width, child: _buildPlayers(game, isRoomy)),
+        GameBoard(game: game, size: boardSize),
+        Container(
+          width: width,
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+          child: TurnControls(game: game, isRoomy: isRoomy, onRoll: onRoll),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPlayers(GameState game, bool isRoomy) {
+    final layout = !isRoomy
+        ? PlayerPanelLayout.compact
+        : game.players.length == 2
+        ? PlayerPanelLayout.wide
+        : PlayerPanelLayout.tall;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Row(
+        children: [
+          for (final (index, player) in game.players.indexed) ...[
+            if (index > 0) const SizedBox(width: 8),
+            Expanded(
+              child: PlayerPanel(
+                player: player,
+                playerIndex: index,
+                goal: game.setup.netWorthGoal,
+                isCurrent: index == game.currentIndex,
+                layout: layout,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

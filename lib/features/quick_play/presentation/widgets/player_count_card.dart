@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/game_card.dart';
+import '../../../../core/widgets/player_pawn.dart';
 import '../../domain/quick_play_mode.dart';
 import 'pawns_illustration.dart';
 import 'play_badge.dart';
@@ -105,8 +106,7 @@ class _Seats extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        for (final (index, (light, dark))
-            in PawnsIllustration.playerColors.indexed)
+        for (final (index, (light, dark)) in playerColors.indexed)
           Container(
             width: 22,
             height: 22,

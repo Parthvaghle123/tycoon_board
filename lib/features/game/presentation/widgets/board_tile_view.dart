@@ -1,0 +1,266 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../domain/board_tile.dart';
+
+/// Light (price strip) and dark (name) shade of each city group.
+const _groupColors = {
+  CityGroup.lime: (Color(0xFF9CC552), Color(0xFF6FA02A)),
+  CityGroup.blue: (Color(0xFF63B1F5), Color(0xFF2F83DF)),
+  CityGroup.maroon: (Color(0xFFCB4575), Color(0xFF8E1F48)),
+  CityGroup.amber: (Color(0xFFFBC04E), Color(0xFFEC9A22)),
+  CityGroup.green: (Color(0xFF4DBE87), Color(0xFF237548)),
+  CityGroup.brown: (Color(0xFFC4854E), Color(0xFF7B4417)),
+  CityGroup.purple: (Color(0xFF8455E6), Color(0xFF4B1DA8)),
+  CityGroup.red: (Color(0xFFF27A66), Color(0xFFDD3B27)),
+};
+
+/// One square of the board, drawn to fill its cell of [size].
+class BoardTileView extends StatelessWidget {
+  const BoardTileView({
+    super.key,
+    required this.tile,
+    required this.size,
+    required this.isHighlighted,
+  });
+
+  final BoardTile tile;
+  final double size;
+
+  /// Whether the current player is on this tile.
+  final bool isHighlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      width: size,
+      height: size,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * 0.1),
+        border: Border.all(
+          color: isHighlighted
+              ? AppColors.gold
+              : AppColors.gold.withValues(alpha: 0),
+          width: size * 0.07,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.1),
+        child: switch (tile.type) {
+          TileType.city => _buildCity(),
+          _ when tile.type.isCorner => _buildCorner(),
+          _ => _buildUtility(),
+        },
+      ),
+    );
+  }
+
+  Widget _buildCity() {
+    final (light, dark) = _groupColors[tile.group]!;
+    return Column(
+      children: [
+        Expanded(
+          flex: 36,
+          child: Container(
+            width: double.infinity,
+            color: light,
+            child: _label('\$${tile.price}', Colors.white, 0.24),
+          ),
+        ),
+        Expanded(
+          flex: 64,
+          child: Container(
+            width: double.infinity,
+            color: dark,
+            child: _label(
+              tile.name.toUpperCase().replaceAll(' ', '\n'),
+              Colors.white,
+              0.21,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildUtility() {
+    return Container(
+      color: const Color(0xFFE6F1FA),
+      child: Column(
+        children: [
+          Expanded(
+            flex: 32,
+            child: _label(
+              tile.name.toUpperCase(),
+              const Color(0xFF39760F),
+              0.19,
+            ),
+          ),
+          Expanded(
+            flex: 68,
+            child: _TileIcon(type: tile.type, size: size),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCorner() {
+    // The chance corner is a plain question-mark card, as on the design.
+    if (tile.type == TileType.chance) {
+      return Center(
+        child: Container(
+          width: size * 0.66,
+          height: size * 0.76,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: const Color(0xFFDDE5F1),
+            borderRadius: BorderRadius.circular(size * 0.14),
+            border: Border.all(color: Colors.white, width: 1.5),
+            boxShadow: const [
+              BoxShadow(color: Color(0x40000000), blurRadius: 2),
+            ],
+          ),
+          child: _label('?', const Color(0xFF37415C), 0.6),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Expanded(
+          flex: 62,
+          child: _TileIcon(type: tile.type, size: size),
+        ),
+        Expanded(
+          flex: 38,
+          child: Container(
+            width: double.infinity,
+            margin: EdgeInsets.fromLTRB(
+              size * 0.05,
+              0,
+              size * 0.05,
+              size * 0.08,
+            ),
+            decoration: BoxDecoration(
+              color: const Color(0xFF7C8AA5),
+              borderRadius: BorderRadius.circular(size),
+            ),
+            child: _label(tile.name.toUpperCase(), Colors.white, 0.2),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Text sized relative to the tile, shrunk if it is still too wide.
+  Widget _label(String text, Color color, double relativeSize) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: size * 0.05),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          color: color,
+          fontSize: size * relativeSize,
+          height: 1.05,
+          fontWeight: FontWeight.w800,
+          fontVariations: const [FontVariation.weight(800)],
+        ),
+      ),
+    ),
+  );
+}
+
+class _TileIcon extends StatelessWidget {
+  const _TileIcon({required this.type, required this.size});
+
+  final TileType type;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    if (type == TileType.start) return _buildStartDiscs();
+
+    final (icon, light, dark) = switch (type) {
+      TileType.harbor => (
+        Icons.sailing_rounded,
+        const Color(0xFF3F9BF0),
+        const Color(0xFFE8692B),
+      ),
+      TileType.railway => (
+        Icons.train_rounded,
+        const Color(0xFFF0584A),
+        const Color(0xFFA81C24),
+      ),
+      TileType.airport => (
+        Icons.flight_rounded,
+        const Color(0xFFFFA94A),
+        const Color(0xFFE0671C),
+      ),
+      TileType.electricity => (
+        Icons.lightbulb_rounded,
+        const Color(0xFFFFD54F),
+        const Color(0xFFF09A12),
+      ),
+      TileType.jail => (
+        Icons.local_police_rounded,
+        const Color(0xFF5AA9F7),
+        const Color(0xFF1F5FBF),
+      ),
+      _ => (
+        Icons.gavel_rounded,
+        const Color(0xFF9A5A2E),
+        const Color(0xFF55290F),
+      ),
+    };
+    final iconSize = size * 0.56;
+
+    return Center(
+      child: Stack(
+        children: [
+          Transform.translate(
+            offset: Offset(0, size * 0.035),
+            child: Icon(icon, size: iconSize, color: const Color(0x4D1B2145)),
+          ),
+          ShaderMask(
+            shaderCallback: (bounds) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [light, dark],
+              stops: const [0.35, 0.8],
+            ).createShader(bounds),
+            child: Icon(icon, size: iconSize, color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStartDiscs() {
+    Widget disc(Color color) => Container(
+      width: size * 0.36,
+      height: size * 0.36,
+      margin: EdgeInsets.all(size * 0.03),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
+        border: Border.all(color: const Color(0xFFEFF2F8), width: size * 0.06),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFA9B4C8),
+            offset: Offset(0, size * 0.05),
+          ),
+        ],
+      ),
+    );
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [disc(const Color(0xFFEA3E2B)), disc(const Color(0xFFF58A3C))],
+    );
+  }
+}
