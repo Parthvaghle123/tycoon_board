@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/theme/app_colors.dart';
-import 'city_scene_painter.dart';
+import '../../../../core/widgets/city_scene_painter.dart';
 
 /// Gold-framed banner with the game board standing in a city at dusk.
 class HomeHero extends StatelessWidget {

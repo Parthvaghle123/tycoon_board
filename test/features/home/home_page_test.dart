@@ -47,10 +47,10 @@ void main() {
 
   testWidgets('unbuilt features say so', (tester) async {
     await openHome(tester);
-    await tester.ensureVisible(find.text('Quick Play'));
-    await tester.tap(find.text('Quick Play'));
+    await tester.ensureVisible(find.text('Multiplayer'));
+    await tester.tap(find.text('Multiplayer'));
     await tester.pumpAndSettle();
-    expect(find.text('Quick Play is coming soon.'), findsOneWidget);
+    expect(find.text('Multiplayer is coming soon.'), findsOneWidget);
   });
 
   for (final size in const [Size(320, 568), Size(844, 390), Size(1024, 1366)]) {

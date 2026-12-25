@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Dusk sky, skyline and ground that the board artwork stands on.
+/// Dusk sky, skyline and ground that a banner's artwork stands on.
 class CityScenePainter extends CustomPainter {
   const CityScenePainter();
 
@@ -47,7 +47,7 @@ class CityScenePainter extends CustomPainter {
     _paintCloud(canvas, Offset(w * 0.12, cloudTop + h * 0.04), w * 0.15);
     _paintCloud(canvas, Offset(w * 0.88, cloudTop), w * 0.13);
 
-    // Curved ground, with a soft shadow directly below the board.
+    // Curved ground, with a soft shadow directly below the artwork.
     final ground = Rect.fromLTRB(-w * 0.25, h * 0.58, w * 1.25, h * 1.5);
     canvas
       ..drawOval(

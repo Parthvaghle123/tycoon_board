@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/brand_logo.dart';
+import '../../../../core/widgets/app_message.dart';
 import '../../../../core/widgets/night_background.dart';
 import '../providers/auth_providers.dart';
 import '../widgets/google_logo.dart';
@@ -21,7 +22,7 @@ class LoginPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(authControllerProvider, (_, next) {
-      if (next.message case final message?) _showMessage(context, message);
+      if (next.message case final message?) showAppMessage(context, message);
     });
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -49,7 +50,7 @@ class LoginPage extends ConsumerWidget {
                         const _Header(),
                         _BoardArtwork(height: artworkHeight),
                         _SignInOptions(
-                          onApplePressed: () => _showMessage(
+                          onApplePressed: () => showAppMessage(
                             context,
                             'Apple Sign-In is coming soon.',
                           ),
@@ -64,14 +65,6 @@ class LoginPage extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  static void _showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-      );
   }
 }
 
