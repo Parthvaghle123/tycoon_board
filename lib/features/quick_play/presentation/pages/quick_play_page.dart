@@ -63,7 +63,7 @@ class QuickPlayPage extends StatelessWidget {
 
   Widget _buildCards(BuildContext context, double maxHeight) {
     const padding = EdgeInsets.fromLTRB(16, 8, 16, 16);
-    final playerModes = QuickPlayMode.values.where(
+    final playerModes = QuickPlayMode.available.where(
       (mode) => mode != QuickPlayMode.ai,
     );
 

@@ -21,13 +21,16 @@ class GameSetupDialog extends StatefulWidget {
 }
 
 class _GameSetupDialogState extends State<GameSetupDialog> {
+  /// The solo debug game starts far above every goal, so it has none.
+  late final _hasGoal = widget.mode != QuickPlayMode.onePlayer;
+
   int? _rounds = roundOptions.first;
   int _goal = netWorthGoalOptions.first;
 
   void _start() => Navigator.pop<GameSetup>(context, (
     mode: widget.mode,
     rounds: _rounds,
-    netWorthGoal: _goal,
+    netWorthGoal: _hasGoal ? _goal : null,
   ));
 
   @override
@@ -52,20 +55,22 @@ class _GameSetupDialogState extends State<GameSetupDialog> {
                 ),
             ],
           ),
-          const SizedBox(height: 14),
-          _Section(
-            icon: Icons.emoji_events_rounded,
-            title: 'Net Worth Goal',
-            options: [
-              for (final goal in netWorthGoalOptions)
-                SetupOption(
-                  value: formatMoney(goal),
-                  label: 'Goal',
-                  isSelected: goal == _goal,
-                  onTap: () => setState(() => _goal = goal),
-                ),
-            ],
-          ),
+          if (_hasGoal) ...[
+            const SizedBox(height: 14),
+            _Section(
+              icon: Icons.emoji_events_rounded,
+              title: 'Net Worth Goal',
+              options: [
+                for (final goal in netWorthGoalOptions)
+                  SetupOption(
+                    value: formatMoney(goal),
+                    label: 'Goal',
+                    isSelected: goal == _goal,
+                    onTap: () => setState(() => _goal = goal),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 20),
           PrimaryButton(
             label: 'Start Game',

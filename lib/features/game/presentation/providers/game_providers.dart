@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../quick_play/domain/quick_play_mode.dart';
+import '../../domain/board_tile.dart';
 import '../../domain/game_setup.dart';
 import '../../domain/game_state.dart';
 
@@ -22,6 +23,10 @@ class GameController extends Notifier<GameState> {
 
   final GameSetup setup;
   Timer? _timer;
+  Completer<bool>? _decision;
+
+  /// Cash the AI keeps when it buys or upgrades.
+  static const _aiReserve = 150;
 
   @override
   GameState build() {
@@ -36,13 +41,25 @@ class GameController extends Notifier<GameState> {
             ]
           : [
               for (var i = 1; i <= mode.playerCount; i++)
-                GamePlayer(name: 'Player $i'),
+                GamePlayer(name: 'Player $i', cash: mode.startingCash),
             ],
     );
   }
 
   void roll() {
     if (state.canRoll) unawaited(_playTurn());
+  }
+
+  /// Answers the offer to buy or upgrade the current city.
+  void decide({required bool accept}) {
+    final decision = _decision;
+    _decision = null;
+    decision?.complete(accept);
+  }
+
+  /// Upgrades one of the current player's cities before they roll.
+  void upgrade(int tileIndex) {
+    if (state.canRoll) state = state.upgradeCity(tileIndex);
   }
 
   Future<void> _playTurn() async {
@@ -59,16 +76,60 @@ class GameController extends Notifier<GameState> {
     state = state.copyWith(phase: TurnPhase.moving);
     for (var i = 0; i < steps; i++) {
       state = state.moveCurrentPlayer();
-      await _wait(220);
+      // Leaves time to notice the START bonus.
+      await _wait(state.currentPlayer.position == 0 ? 1200 : 220);
     }
 
+    await _visitTile();
     state = state.copyWith(phase: TurnPhase.landed);
-    await _wait(1100);
+    await _wait(1300);
 
     state = state.endTurn();
     if (state.phase == TurnPhase.ready && state.currentPlayer.isAi) {
       await _wait(700);
+      await _upgradeAsAi();
       await _playTurn();
+    }
+  }
+
+  /// Offers the city the pawn has reached, or pays its rent.
+  Future<void> _visitTile() async {
+    final player = state.currentPlayer;
+    final position = player.position;
+    final price = player.tile.price;
+    if (price == null) return;
+
+    final owner = state.ownerOf(position);
+    if (owner == null) {
+      // People also see the offer when they are short of cash.
+      final accepted = player.isAi
+          ? player.cash - price >= _aiReserve
+          : await _askPlayer();
+      if (accepted) state = state.buyCity();
+    } else if (owner != state.currentIndex) {
+      state = state.payRent();
+    } else if (!player.isAi && state.canUpgrade(position)) {
+      if (await _askPlayer()) state = state.upgradeCity(position);
+    }
+  }
+
+  Future<bool> _askPlayer() {
+    final decision = _decision = Completer<bool>();
+    state = state.copyWith(phase: TurnPhase.deciding);
+    return decision.future;
+  }
+
+  /// The AI upgrades at most one city before it rolls.
+  Future<void> _upgradeAsAi() async {
+    final player = state.currentPlayer;
+    for (final MapEntry(key: index, value: level) in player.cities.entries) {
+      if (!state.canUpgrade(index)) continue;
+      final cost = boardTiles[index].group!.upgradeCost(level + 1);
+      if (player.cash - cost >= _aiReserve) {
+        state = state.upgradeCity(index);
+        await _wait(1100);
+        return;
+      }
     }
   }
 

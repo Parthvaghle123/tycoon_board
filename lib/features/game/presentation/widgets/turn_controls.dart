@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/player_pawn.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../domain/board_tile.dart';
 import '../../domain/game_state.dart';
 import 'die_view.dart';
 
@@ -27,22 +28,33 @@ class TurnControls extends StatelessWidget {
   /// Whose turn it is, and what they are doing.
   (String, String) get _status {
     final player = game.currentPlayer;
-    final tile = player.tile;
-    final price = switch (tile.price) {
-      final price? => ' • ${formatMoney(price)}',
-      null => '',
-    };
     return switch (game.phase) {
       TurnPhase.ready => (
         player.name == 'You' ? 'Your turn' : "${player.name}'s turn",
-        player.isAi ? 'Getting ready…' : 'Roll the dice',
+        _eventText ?? (player.isAi ? 'Getting ready…' : 'Roll the dice'),
       ),
       TurnPhase.rolling => (player.name, 'Rolling…'),
-      TurnPhase.moving => (player.name, 'Rolled ${game.die}'),
-      TurnPhase.landed => (player.name, 'Landed on ${tile.name}$price'),
+      TurnPhase.moving => (
+        player.name,
+        game.event is StartBonusPaid ? _eventText! : 'Rolled ${game.die}',
+      ),
+      TurnPhase.deciding => (player.name, 'Landed on ${player.tile.name}'),
+      TurnPhase.landed => (
+        player.name,
+        _eventText ?? 'Landed on ${player.tile.name}',
+      ),
       TurnPhase.finished => ('Game over', 'Thanks for playing'),
     };
   }
+
+  String? get _eventText => switch (game.event) {
+    null => null,
+    StartBonusPaid() => 'Got ${formatMoney(GamePlayer.startBonus)} from Start',
+    CityBought() => 'Bought ${game.currentPlayer.tile.name}',
+    CityUpgraded(:final tileIndex) => 'Upgraded ${boardTiles[tileIndex].name}',
+    RentPaid(:final amount, :final ownerIndex) =>
+      'Paid ${formatMoney(amount)} rent to ${game.players[ownerIndex].name}',
+  };
 
   @override
   Widget build(BuildContext context) {

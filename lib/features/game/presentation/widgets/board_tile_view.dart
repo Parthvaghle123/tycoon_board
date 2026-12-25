@@ -1,19 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/player_pawn.dart';
 import '../../domain/board_tile.dart';
-
-/// Light (price strip) and dark (name) shade of each city group.
-const _groupColors = {
-  CityGroup.lime: (Color(0xFF9CC552), Color(0xFF6FA02A)),
-  CityGroup.blue: (Color(0xFF63B1F5), Color(0xFF2F83DF)),
-  CityGroup.maroon: (Color(0xFFCB4575), Color(0xFF8E1F48)),
-  CityGroup.amber: (Color(0xFFFBC04E), Color(0xFFEC9A22)),
-  CityGroup.green: (Color(0xFF4DBE87), Color(0xFF237548)),
-  CityGroup.brown: (Color(0xFFC4854E), Color(0xFF7B4417)),
-  CityGroup.purple: (Color(0xFF8455E6), Color(0xFF4B1DA8)),
-  CityGroup.red: (Color(0xFFF27A66), Color(0xFFDD3B27)),
-};
+import 'city_colors.dart';
 
 /// One square of the board, drawn to fill its cell of [size].
 class BoardTileView extends StatelessWidget {
@@ -22,6 +12,10 @@ class BoardTileView extends StatelessWidget {
     required this.tile,
     required this.size,
     required this.isHighlighted,
+    this.ownerIndex,
+    this.level = 0,
+    this.rent = 0,
+    this.onTap,
   });
 
   final BoardTile tile;
@@ -29,6 +23,14 @@ class BoardTileView extends StatelessWidget {
 
   /// Whether the current player is on this tile.
   final bool isHighlighted;
+
+  /// Player who owns the city. The tile takes on their colour.
+  final int? ownerIndex;
+
+  /// Upgrades of an owned city, and the rent they lead to.
+  final int level;
+  final int rent;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -57,32 +59,82 @@ class BoardTileView extends StatelessWidget {
   }
 
   Widget _buildCity() {
-    final (light, dark) = _groupColors[tile.group]!;
-    return Column(
-      children: [
-        Expanded(
-          flex: 36,
-          child: Container(
-            width: double.infinity,
-            color: light,
-            child: _label('\$${tile.price}', Colors.white, 0.24),
-          ),
-        ),
-        Expanded(
-          flex: 64,
-          child: Container(
-            width: double.infinity,
-            color: dark,
-            child: _label(
-              tile.name.toUpperCase().replaceAll(' ', '\n'),
-              Colors.white,
-              0.21,
+    final (light, dark) = cityGroupColors[tile.group]!;
+    final owner = ownerIndex;
+    final name = _label(
+      tile.name.toUpperCase().replaceAll(' ', '\n'),
+      Colors.white,
+      level > 0 && tile.name.contains(' ') ? 0.17 : 0.21,
+    );
+
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Column(
+          children: [
+            // The strip keeps the group's colour, so groups stay readable.
+            Expanded(
+              flex: 36,
+              child: Container(
+                width: double.infinity,
+                color: light,
+                child: owner == null
+                    ? _label('\$${tile.price}', Colors.white, 0.24)
+                    : _buildRent(),
+              ),
             ),
-          ),
+            Expanded(
+              flex: 64,
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: owner == null ? dark : playerColors[owner].$2,
+                  border: owner == null
+                      ? null
+                      : Border(
+                          top: BorderSide(
+                            color: Colors.white,
+                            width: size * 0.04,
+                          ),
+                        ),
+                ),
+                child: level == 0
+                    ? name
+                    : Column(
+                        children: [
+                          Expanded(child: Center(child: name)),
+                          _buildLevel(),
+                        ],
+                      ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
+
+  Widget _buildRent() => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Row(
+      children: [
+        Icon(Icons.home_rounded, color: Colors.white, size: size * 0.26),
+        _label('\$$rent', Colors.white, 0.24),
+      ],
+    ),
+  );
+
+  Widget _buildLevel() => Padding(
+    padding: EdgeInsets.only(bottom: size * 0.07),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < level; i++)
+          Icon(Icons.star_rounded, color: AppColors.gold, size: size * 0.23),
+      ],
+    ),
+  );
 
   Widget _buildUtility() {
     return Container(

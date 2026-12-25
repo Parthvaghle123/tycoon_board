@@ -14,6 +14,7 @@ class GameHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rounds = game.setup.rounds;
+    final goal = game.setup.netWorthGoal;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
@@ -46,7 +47,7 @@ class GameHeader extends StatelessWidget {
               icon: Icons.emoji_events_rounded,
               colors: const [Color(0xFFFFD75E), Color(0xFFEE8F12)],
               label: 'Goal',
-              value: formatMoney(game.setup.netWorthGoal),
+              value: goal == null ? 'None' : formatMoney(goal),
             ),
           ),
         ],

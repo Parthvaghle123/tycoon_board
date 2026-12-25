@@ -8,6 +8,7 @@ import '../../../../core/widgets/night_background.dart';
 import '../../domain/game_setup.dart';
 import '../../domain/game_state.dart';
 import '../providers/game_providers.dart';
+import '../widgets/city_dialogs.dart';
 import '../widgets/game_board.dart';
 import '../widgets/game_dialogs.dart';
 import '../widgets/game_header.dart';
@@ -34,12 +35,45 @@ class GamePage extends ConsumerWidget {
     if ((leave ?? false) && context.mounted) Navigator.pop(context);
   }
 
+  /// Offers the city the current player has landed on.
+  Future<void> _showOffer(
+    BuildContext context,
+    WidgetRef ref,
+    GameState game,
+  ) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => CityOfferDialog(game: game),
+    );
+    if (!context.mounted) return;
+    ref
+        .read(gameControllerProvider(setup).notifier)
+        .decide(accept: accepted ?? false);
+  }
+
+  Future<void> _showCity(
+    BuildContext context,
+    WidgetRef ref,
+    int tileIndex,
+  ) async {
+    final provider = gameControllerProvider(setup);
+    final upgrade = await showDialog<bool>(
+      context: context,
+      builder: (_) =>
+          CityDetailsDialog(game: ref.read(provider), tileIndex: tileIndex),
+    );
+    if ((upgrade ?? false) && context.mounted) {
+      ref.read(provider.notifier).upgrade(tileIndex);
+    }
+  }
+
   Future<void> _showResult(
     BuildContext context,
     WidgetRef ref,
     GameState game,
   ) async {
-    // The leave question may still be open; the game is over, so drop it.
+    // A leave question or city card may be open; the game is over, so close it.
     final page = ModalRoute.of(context);
     Navigator.popUntil(context, (route) => route == page);
 
@@ -61,10 +95,9 @@ class GamePage extends ConsumerWidget {
     final provider = gameControllerProvider(setup);
     final game = ref.watch(provider);
     ref.listen(provider, (previous, next) {
-      if (next.phase == TurnPhase.finished &&
-          previous?.phase != TurnPhase.finished) {
-        _showResult(context, ref, next);
-      }
+      if (next.phase == previous?.phase) return;
+      if (next.phase == TurnPhase.deciding) _showOffer(context, ref, next);
+      if (next.phase == TurnPhase.finished) _showResult(context, ref, next);
     });
 
     return PopScope(
@@ -90,7 +123,8 @@ class GamePage extends ConsumerWidget {
                         context,
                         game,
                         constraints.biggest,
-                        ref.read(provider.notifier).roll,
+                        onRoll: ref.read(provider.notifier).roll,
+                        onCityTap: (index) => _showCity(context, ref, index),
                       ),
                     ),
                   ),
@@ -106,9 +140,10 @@ class GamePage extends ConsumerWidget {
   Widget _buildContent(
     BuildContext context,
     GameState game,
-    Size available,
-    VoidCallback onRoll,
-  ) {
+    Size available, {
+    required VoidCallback onRoll,
+    required ValueChanged<int> onCityTap,
+  }) {
     final width = math.min(available.width, 640.0);
     final boardSize = math.min(
       width - 16,
@@ -124,7 +159,7 @@ class GamePage extends ConsumerWidget {
           child: GameHeader(game: game, onLeave: () => _confirmLeave(context)),
         ),
         SizedBox(width: width, child: _buildPlayers(game, isRoomy)),
-        GameBoard(game: game, size: boardSize),
+        GameBoard(game: game, size: boardSize, onCityTap: onCityTap),
         Container(
           width: width,
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
@@ -137,7 +172,7 @@ class GamePage extends ConsumerWidget {
   Widget _buildPlayers(GameState game, bool isRoomy) {
     final layout = !isRoomy
         ? PlayerPanelLayout.compact
-        : game.players.length == 2
+        : game.players.length <= 2
         ? PlayerPanelLayout.wide
         : PlayerPanelLayout.tall;
 

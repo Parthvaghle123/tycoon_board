@@ -43,9 +43,10 @@ void main() {
   testWidgets('shows one mode per row, in order', (tester) async {
     await pumpPage(tester);
     final cards = find.byType(GameCard);
-    expect(cards, findsNWidgets(4));
+    // Tests run in debug mode, which adds the solo game.
+    expect(cards, findsNWidgets(5));
 
-    for (var i = 1; i < 4; i++) {
+    for (var i = 1; i < 5; i++) {
       final previous = tester.getRect(cards.at(i - 1));
       final card = tester.getRect(cards.at(i));
       expect(card.left, previous.left);
@@ -65,14 +66,19 @@ void main() {
       expect(find.byType(GamePage), findsNothing);
 
       await tester.tap(find.text('Unlimited'));
-      await tester.tap(find.text(r'$7,000'));
+      final hasGoal = mode != QuickPlayMode.onePlayer;
+      if (hasGoal) {
+        await tester.tap(find.text(r'$7,000'));
+      } else {
+        expect(find.text('Net Worth Goal'), findsNothing);
+      }
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start Game'));
       await tester.pumpAndSettle();
       expect(tester.widget<GamePage>(find.byType(GamePage)).setup, (
         mode: mode,
         rounds: null,
-        netWorthGoal: 7000,
+        netWorthGoal: hasGoal ? 7000 : null,
       ));
 
       await tester.tap(find.byTooltip('Leave game'));

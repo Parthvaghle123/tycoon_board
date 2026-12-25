@@ -1,3 +1,7 @@
+import 'city_group.dart';
+
+export 'city_group.dart';
+
 enum TileType {
   start,
   city,
@@ -14,9 +18,6 @@ enum TileType {
     _ => false,
   };
 }
-
-/// Cities of one colour on the board.
-enum CityGroup { lime, blue, maroon, amber, green, brown, purple, red }
 
 class BoardTile {
   const BoardTile(this.type, this.name) : price = null, group = null;

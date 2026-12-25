@@ -5,10 +5,16 @@ import '../../domain/board_tile.dart';
 import '../../domain/game_state.dart';
 import 'bank_painter.dart';
 import 'board_tile_view.dart';
+import 'start_bonus_badge.dart';
 
 /// The square board: 28 tiles around the bank, with the players' pawns.
 class GameBoard extends StatelessWidget {
-  const GameBoard({super.key, required this.game, required this.size});
+  const GameBoard({
+    super.key,
+    required this.game,
+    required this.size,
+    required this.onCityTap,
+  });
 
   static const _tilesPerSide = 8;
   static const _padding = 5.0;
@@ -16,6 +22,9 @@ class GameBoard extends StatelessWidget {
   static const _edge = 6.0;
 
   final GameState game;
+
+  /// Called with the index of the tapped city.
+  final ValueChanged<int> onCityTap;
 
   /// Width of the board. Its 3D edge adds [_edge] to the height.
   final double size;
@@ -75,9 +84,29 @@ class GameBoard extends StatelessWidget {
                 tile: tile,
                 size: _cell - _gap,
                 isHighlighted: game.currentPlayer.position == index,
+                ownerIndex: game.ownerOf(index),
+                level: game.levelOf(index),
+                rent: game.rentOf(index),
+                onTap: () => onCityTap(index),
               ),
             ),
           for (var i = 0; i < game.players.length; i++) _buildPawn(i),
+          if (game.event is StartBonusPaid)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Padding(
+                  padding: EdgeInsets.all(_cell + _padding * 2),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: StartBonusBadge(
+                        playerName: game.currentPlayer.name,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -109,7 +138,9 @@ class GameBoard extends StatelessWidget {
       curve: Curves.easeInOut,
       left: target.dx,
       top: target.dy,
-      child: PlayerPawn(playerIndex: playerIndex, height: height),
+      child: IgnorePointer(
+        child: PlayerPawn(playerIndex: playerIndex, height: height),
+      ),
     );
   }
 }

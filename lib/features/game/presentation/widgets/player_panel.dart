@@ -37,7 +37,9 @@ class PlayerPanel extends StatelessWidget {
 
   final GamePlayer player;
   final int playerIndex;
-  final int goal;
+
+  /// Net worth to reach, or null when the game has no goal.
+  final int? goal;
   final bool isCurrent;
   final PlayerPanelLayout layout;
 
@@ -185,14 +187,18 @@ class PlayerPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildProgress() => Semantics(
-    label: 'Progress to goal',
-    child: LinearProgressIndicator(
-      value: (player.netWorth / goal).clamp(0.0, 1.0),
-      minHeight: 8,
-      borderRadius: BorderRadius.circular(8),
-      color: AppColors.gold,
-      backgroundColor: const Color(0x73060A20),
-    ),
-  );
+  Widget _buildProgress() {
+    final goal = this.goal;
+    if (goal == null) return const SizedBox.shrink();
+    return Semantics(
+      label: 'Progress to goal',
+      child: LinearProgressIndicator(
+        value: (player.netWorth / goal).clamp(0.0, 1.0),
+        minHeight: 8,
+        borderRadius: BorderRadius.circular(8),
+        color: AppColors.gold,
+        backgroundColor: const Color(0x73060A20),
+      ),
+    );
+  }
 }

@@ -10,6 +10,13 @@ enum PrimaryButtonStyle {
     edge: AppColors.buttonEdge,
   ),
 
+  /// For buying.
+  green(
+    face: [Color(0xFF6FE08A), Color(0xFF1F9E4B)],
+    outline: Color(0xFF0D6A2E),
+    edge: Color(0xFF0F5A2A),
+  ),
+
   /// For leaving or giving something up.
   red(
     face: [Color(0xFFFF7D70), Color(0xFFDB2F3B)],

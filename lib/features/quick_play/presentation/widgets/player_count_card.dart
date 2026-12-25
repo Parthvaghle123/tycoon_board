@@ -10,7 +10,7 @@ import 'play_badge.dart';
 /// Share of the card's width used by the pawns, in percent.
 const _pictureFlex = 38;
 
-/// Full-width tile for a game with 2 to 4 players: pawns on a bright panel
+/// Full-width tile for a game with 1 to 4 players: pawns on a bright panel
 /// and the details on a dark one, split by a slanted line.
 class PlayerCountCard extends StatelessWidget {
   const PlayerCountCard({
@@ -25,6 +25,7 @@ class PlayerCountCard extends StatelessWidget {
   final VoidCallback onTap;
 
   GameCardStyle get _style => switch (mode.playerCount) {
+    1 => GameCardStyle.purple,
     2 => GameCardStyle.blue,
     3 => GameCardStyle.orange,
     _ => GameCardStyle.green,
