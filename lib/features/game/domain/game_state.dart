@@ -10,12 +10,19 @@ class GamePlayer {
     this.position = 0,
     this.cash = startingCash,
     this.cities = const {},
+    this.jailTurns = 0,
   });
 
   static const startingCash = 1000;
 
   /// Paid every time the player reaches or passes START.
   static const startBonus = 200;
+
+  /// Paid on JAIL to stay free.
+  static const jailFine = 150;
+
+  /// Turns a player misses when they do not pay.
+  static const jailSentence = 3;
 
   final String name;
   final bool isAi;
@@ -24,8 +31,13 @@ class GamePlayer {
   final int position;
   final int cash;
 
-  /// Upgrade level of every owned city, by its index in [boardTiles].
+  /// Upgrade level of every owned city or utility, by its index in [boardTiles].
   final Map<int, int> cities;
+
+  /// How many turns the player still misses.
+  final int jailTurns;
+
+  bool get isJailed => jailTurns > 0;
 
   /// Cash plus everything paid for cities and their upgrades.
   int get netWorth {
@@ -45,14 +57,19 @@ class GamePlayer {
   int citiesIn(CityGroup group) =>
       cities.keys.where((index) => boardTiles[index].group == group).length;
 
-  GamePlayer copyWith({int? position, int? cash, Map<int, int>? cities}) =>
-      GamePlayer(
-        name: name,
-        isAi: isAi,
-        position: position ?? this.position,
-        cash: cash ?? this.cash,
-        cities: cities ?? this.cities,
-      );
+  GamePlayer copyWith({
+    int? position,
+    int? cash,
+    Map<int, int>? cities,
+    int? jailTurns,
+  }) => GamePlayer(
+    name: name,
+    isAi: isAi,
+    position: position ?? this.position,
+    cash: cash ?? this.cash,
+    cities: cities ?? this.cities,
+    jailTurns: jailTurns ?? this.jailTurns,
+  );
 }
 
 enum TurnPhase {
@@ -61,11 +78,15 @@ enum TurnPhase {
   rolling,
   moving,
 
-  /// Waiting for the current player to buy or upgrade the city, or pass.
+  /// Waiting for the current player to answer an offer: to buy or upgrade the
+  /// tile, or to pay the jail fine.
   deciding,
 
   /// The current player is done; the next turn is about to start.
   landed,
+
+  /// The current player is in jail and misses this turn.
+  jailed,
 
   /// The game is over.
   finished,
@@ -93,6 +114,18 @@ class CityUpgraded extends GameEvent {
   final int tileIndex;
 }
 
+class JailFinePaid extends GameEvent {
+  const JailFinePaid();
+}
+
+class TimeRanOut extends GameEvent {
+  const TimeRanOut();
+}
+
+class SentToJail extends GameEvent {
+  const SentToJail();
+}
+
 class RentPaid extends GameEvent {
   const RentPaid(this.amount, this.ownerIndex);
 
@@ -109,7 +142,11 @@ class GameState {
     this.die = 1,
     this.phase = TurnPhase.ready,
     this.event,
+    this.secondsLeft = turnSeconds,
   });
+
+  /// Time people have to make their choices in one turn.
+  static const turnSeconds = 60;
 
   final GameSetup setup;
   final List<GamePlayer> players;
@@ -120,6 +157,9 @@ class GameState {
   final int die;
   final TurnPhase phase;
   final GameEvent? event;
+
+  /// Time the current player has left.
+  final int secondsLeft;
 
   GamePlayer get currentPlayer => players[currentIndex];
 
@@ -137,6 +177,9 @@ class GameState {
     if (leaders.length > 1) return GameResult.draw;
     return leaders.single.isAi ? GameResult.lose : GameResult.win;
   }
+
+  /// Whether the game waits for a person, so that their time runs.
+  bool get isWaiting => canRoll || phase == TurnPhase.deciding;
 
   /// Whether a person, rather than the AI, may roll now.
   bool get canRoll => phase == TurnPhase.ready && !currentPlayer.isAi;
@@ -179,7 +222,8 @@ class GameState {
     final level = currentPlayer.cities[tileIndex];
     if (level == null) return false;
     final group = boardTiles[tileIndex].group!;
-    return level < CityGroup.maxLevel &&
+    return group.isUpgradeable &&
+        level < CityGroup.maxLevel &&
         currentPlayer.citiesIn(group) == group.cityCount &&
         currentPlayer.cash >= group.upgradeCost(level + 1);
   }
@@ -191,6 +235,7 @@ class GameState {
     int? die,
     TurnPhase? phase,
     GameEvent? event,
+    int? secondsLeft,
   }) => GameState(
     setup: setup,
     players: players ?? this.players,
@@ -199,6 +244,7 @@ class GameState {
     die: die ?? this.die,
     phase: phase ?? this.phase,
     event: event ?? this.event,
+    secondsLeft: secondsLeft ?? this.secondsLeft,
   );
 
   GameState _withPlayers(Map<int, GamePlayer> changed, {GameEvent? event}) =>
@@ -260,6 +306,27 @@ class GameState {
     }, event: RentPaid(amount, owner));
   }
 
+  bool get canPayFine => currentPlayer.cash >= GamePlayer.jailFine;
+
+  GameState payFine() {
+    if (!canPayFine) return goToJail();
+    final player = currentPlayer;
+    return _withPlayers({
+      currentIndex: player.copyWith(cash: player.cash - GamePlayer.jailFine),
+    }, event: const JailFinePaid());
+  }
+
+  GameState goToJail() => _withPlayers({
+    currentIndex: currentPlayer.copyWith(jailTurns: GamePlayer.jailSentence),
+  }, event: const SentToJail());
+
+  /// Ends one of the turns that the current player misses in jail.
+  GameState serveJailTurn() => _withPlayers({
+    currentIndex: currentPlayer.copyWith(
+      jailTurns: currentPlayer.jailTurns - 1,
+    ),
+  }).endTurn();
+
   /// Passes the turn on, or finishes the game when somebody has reached the
   /// goal or the last round is over.
   GameState endTurn() {
@@ -276,6 +343,7 @@ class GameState {
       round: isRoundOver ? round + 1 : round,
       currentIndex: next,
       die: die,
+      phase: players[next].isJailed ? TurnPhase.jailed : TurnPhase.ready,
     );
   }
 }

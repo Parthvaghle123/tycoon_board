@@ -11,5 +11,6 @@ const cityGroupColors = {
   CityGroup.green: (Color(0xFF4DBE87), Color(0xFF237548)),
   CityGroup.brown: (Color(0xFFC4854E), Color(0xFF7B4417)),
   CityGroup.purple: (Color(0xFF8455E6), Color(0xFF4B1DA8)),
+  CityGroup.utility: (Color(0xFF4FC3C7), Color(0xFF1B7480)),
   CityGroup.red: (Color(0xFFF27A66), Color(0xFFDD3B27)),
 };

@@ -9,6 +9,7 @@ class GamePopup extends StatelessWidget {
     required this.title,
     required this.child,
     this.onClose,
+    this.corner,
   });
 
   static const _ribbonHeight = 54.0;
@@ -19,6 +20,9 @@ class GamePopup extends StatelessWidget {
 
   /// Shows a close button when set.
   final VoidCallback? onClose;
+
+  /// Shown in the top right corner when there is no close button.
+  final Widget? corner;
 
   @override
   Widget build(BuildContext context) {
@@ -36,12 +40,13 @@ class GamePopup extends StatelessWidget {
               children: [
                 _buildBody(),
                 _buildRibbon(context),
-                if (onClose != null)
-                  Positioned(
-                    top: 4,
-                    right: 0,
-                    child: _CloseButton(onPressed: onClose!),
-                  ),
+                Positioned(
+                  top: 4,
+                  right: 0,
+                  child: onClose == null
+                      ? corner ?? const SizedBox.shrink()
+                      : _CloseButton(onPressed: onClose!),
+                ),
               ],
             ),
           ),

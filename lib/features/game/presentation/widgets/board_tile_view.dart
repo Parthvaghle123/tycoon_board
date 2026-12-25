@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/player_pawn.dart';
 import '../../domain/board_tile.dart';
 import 'city_colors.dart';
+import 'utility_icons.dart';
 
 /// One square of the board, drawn to fill its cell of [size].
 class BoardTileView extends StatelessWidget {
@@ -137,23 +138,47 @@ class BoardTileView extends StatelessWidget {
   );
 
   Widget _buildUtility() {
-    return Container(
-      color: const Color(0xFFE6F1FA),
-      child: Column(
-        children: [
-          Expanded(
-            flex: 32,
-            child: _label(
-              tile.name.toUpperCase(),
-              const Color(0xFF39760F),
-              0.19,
-            ),
+    final owner = ownerIndex;
+    final textColor = owner == null ? const Color(0xFF39760F) : Colors.white;
+
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          color: owner == null
+              ? const Color(0xFFE6F1FA)
+              : playerColors[owner].$2,
+          child: Column(
+            children: [
+              Expanded(
+                flex: 28,
+                child: _label(tile.name.toUpperCase(), textColor, 0.18),
+              ),
+              Expanded(
+                flex: 42,
+                child: Container(
+                  width: size * 0.6,
+                  decoration: owner == null
+                      ? null
+                      : BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(size * 0.1),
+                        ),
+                  child: FittedBox(
+                    child: _TileIcon(type: tile.type, size: size),
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 30,
+                child: owner == null
+                    ? _label('\$${tile.price}', const Color(0xFF1F3B57), 0.22)
+                    : _buildRent(),
+              ),
+            ],
           ),
-          Expanded(
-            flex: 68,
-            child: _TileIcon(type: tile.type, size: size),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -239,22 +264,22 @@ class _TileIcon extends StatelessWidget {
 
     final (icon, light, dark) = switch (type) {
       TileType.harbor => (
-        Icons.sailing_rounded,
+        utilityIcons[TileType.harbor]!,
         const Color(0xFF3F9BF0),
         const Color(0xFFE8692B),
       ),
       TileType.railway => (
-        Icons.train_rounded,
+        utilityIcons[TileType.railway]!,
         const Color(0xFFF0584A),
         const Color(0xFFA81C24),
       ),
       TileType.airport => (
-        Icons.flight_rounded,
+        utilityIcons[TileType.airport]!,
         const Color(0xFFFFA94A),
         const Color(0xFFE0671C),
       ),
       TileType.electricity => (
-        Icons.lightbulb_rounded,
+        utilityIcons[TileType.electricity]!,
         const Color(0xFFFFD54F),
         const Color(0xFFF09A12),
       ),

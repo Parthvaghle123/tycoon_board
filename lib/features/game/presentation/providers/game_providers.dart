@@ -23,6 +23,7 @@ class GameController extends Notifier<GameState> {
 
   final GameSetup setup;
   Timer? _timer;
+  Timer? _clock;
   Completer<bool>? _decision;
 
   /// Cash the AI keeps when it buys or upgrades.
@@ -30,7 +31,11 @@ class GameController extends Notifier<GameState> {
 
   @override
   GameState build() {
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(() {
+      _timer?.cancel();
+      _clock?.cancel();
+    });
+    _startClock();
     final mode = setup.mode;
     return GameState(
       setup: setup,
@@ -50,7 +55,7 @@ class GameController extends Notifier<GameState> {
     if (state.canRoll) unawaited(_playTurn());
   }
 
-  /// Answers the offer to buy or upgrade the current city.
+  /// Answers the offer that the current player has got.
   void decide({required bool accept}) {
     final decision = _decision;
     _decision = null;
@@ -60,6 +65,28 @@ class GameController extends Notifier<GameState> {
   /// Upgrades one of the current player's cities before they roll.
   void upgrade(int tileIndex) {
     if (state.canRoll) state = state.upgradeCity(tileIndex);
+  }
+
+  /// Counts down the time of a turn. It only runs while the game waits for the
+  /// player, not while the die rolls or the pawn walks.
+  void _startClock() {
+    _clock?.cancel();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!state.isWaiting) return;
+      state = state.copyWith(secondsLeft: state.secondsLeft - 1);
+      if (state.secondsLeft <= 0) _onTimeRanOut();
+    });
+  }
+
+  void _onTimeRanOut() {
+    final isDeciding = state.phase == TurnPhase.deciding;
+    state = state.copyWith(event: const TimeRanOut());
+    if (isDeciding) {
+      // Counts as a pass; the turn then ends by itself.
+      decide(accept: false);
+    } else {
+      unawaited(_finishTurn());
+    }
   }
 
   Future<void> _playTurn() async {
@@ -81,10 +108,20 @@ class GameController extends Notifier<GameState> {
     }
 
     await _visitTile();
+    await _finishTurn();
+  }
+
+  /// Shows how the turn ended, then starts the next one.
+  Future<void> _finishTurn() async {
     state = state.copyWith(phase: TurnPhase.landed);
     await _wait(1300);
 
     state = state.endTurn();
+    while (state.phase == TurnPhase.jailed) {
+      await _wait(1800);
+      state = state.serveJailTurn();
+    }
+    _startClock();
     if (state.phase == TurnPhase.ready && state.currentPlayer.isAi) {
       await _wait(700);
       await _upgradeAsAi();
@@ -92,11 +129,12 @@ class GameController extends Notifier<GameState> {
     }
   }
 
-  /// Offers the city the pawn has reached, or pays its rent.
+  /// Offers the tile the pawn has reached, or pays its rent.
   Future<void> _visitTile() async {
     final player = state.currentPlayer;
     final position = player.position;
     final price = player.tile.price;
+    if (player.tile.type == TileType.jail) return _visitJail();
     if (price == null) return;
 
     final owner = state.ownerOf(position);
@@ -111,6 +149,14 @@ class GameController extends Notifier<GameState> {
     } else if (!player.isAi && state.canUpgrade(position)) {
       if (await _askPlayer()) state = state.upgradeCity(position);
     }
+  }
+
+  Future<void> _visitJail() async {
+    final player = state.currentPlayer;
+    final pays = player.isAi
+        ? player.cash - GamePlayer.jailFine >= _aiReserve
+        : await _askPlayer();
+    state = pays ? state.payFine() : state.goToJail();
   }
 
   Future<bool> _askPlayer() {

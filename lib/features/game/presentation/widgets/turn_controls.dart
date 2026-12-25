@@ -43,6 +43,12 @@ class TurnControls extends StatelessWidget {
         player.name,
         _eventText ?? 'Landed on ${player.tile.name}',
       ),
+      TurnPhase.jailed => (
+        player.name,
+        player.jailTurns == 1
+            ? 'In jail, last turn'
+            : 'In jail, ${player.jailTurns} turns left',
+      ),
       TurnPhase.finished => ('Game over', 'Thanks for playing'),
     };
   }
@@ -52,6 +58,9 @@ class TurnControls extends StatelessWidget {
     StartBonusPaid() => 'Got ${formatMoney(GamePlayer.startBonus)} from Start',
     CityBought() => 'Bought ${game.currentPlayer.tile.name}',
     CityUpgraded(:final tileIndex) => 'Upgraded ${boardTiles[tileIndex].name}',
+    JailFinePaid() => 'Paid ${formatMoney(GamePlayer.jailFine)} to stay free',
+    TimeRanOut() => "Time's up!",
+    SentToJail() => 'Goes to jail for ${GamePlayer.jailSentence} turns',
     RentPaid(:final amount, :final ownerIndex) =>
       'Paid ${formatMoney(amount)} rent to ${game.players[ownerIndex].name}',
   };

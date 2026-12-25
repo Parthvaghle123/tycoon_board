@@ -3,18 +3,23 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/game_card.dart';
 import '../../domain/city_group.dart';
 import 'city_colors.dart';
+import 'popup_hero.dart';
 import 'tower_painter.dart';
 
-/// Picture at the top of a city popup: a skyline in the group's colour, with
-/// [amount] on a price tag that hangs over the lower edge.
+/// Skyline in the group's colour behind the property that a popup is about.
 class CityHero extends StatelessWidget {
-  /// The auctioneer's hammer, for a city that is for sale.
-  const CityHero.sale({super.key, required this.group, required this.amount})
-    : level = null;
+  /// The auctioneer's hammer, for a tile that is for sale. A utility's own
+  /// [icon] stands beside it.
+  const CityHero.sale({
+    super.key,
+    required this.group,
+    required this.amount,
+    this.icon,
+  }) : level = null,
+       isForSale = true;
 
   /// A tower that grows with every upgrade, below its stars.
   const CityHero.tower({
@@ -22,53 +27,50 @@ class CityHero extends StatelessWidget {
     required this.group,
     required this.amount,
     required int this.level,
-  });
+  }) : icon = null,
+       isForSale = false;
 
-  static const _tagHeight = 42.0;
+  /// The [icon] of a utility, which has no upgrades.
+  const CityHero.utility({
+    super.key,
+    required this.group,
+    required this.amount,
+    required IconData this.icon,
+  }) : level = null,
+       isForSale = false;
 
   final CityGroup group;
   final int amount;
   final int? level;
+  final IconData? icon;
+  final bool isForSale;
 
   @override
   Widget build(BuildContext context) {
     final (light, dark) = cityGroupColors[group]!;
-    // Leaves room for the buttons on short screens.
-    final sceneHeight = MediaQuery.sizeOf(context).height < 640 ? 84.0 : 142.0;
-
-    return SizedBox(
-      height: sceneHeight + _tagHeight / 2 + 4,
-      child: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          Container(
-            width: double.infinity,
-            height: sceneHeight,
-            clipBehavior: Clip.antiAlias,
-            foregroundDecoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.buttonRim, width: 3),
-            ),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
-            child: CustomPaint(
-              painter: _ScenePainter(light, dark),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 10, 0, 24),
-                child: _buildSubject(),
-              ),
-            ),
-          ),
-          Positioned(bottom: 4, child: _buildTag(context)),
-        ],
-      ),
+    return PopupHero(
+      background: _ScenePainter(light, dark),
+      amount: amount,
+      child: _buildSubject(),
     );
   }
 
   Widget _buildSubject() {
     final level = this.level;
     if (level == null) {
-      return const FittedBox(
-        child: Icon3D(icon: Icons.gavel_rounded, style: GameCardStyle.gold),
+      return FittedBox(
+        child: Row(
+          children: [
+            if (icon case final icon?)
+              Icon3D(icon: icon, style: GameCardStyle.blue),
+            if (icon != null && isForSale) const SizedBox(width: 24),
+            if (isForSale)
+              const Icon3D(
+                icon: Icons.gavel_rounded,
+                style: GameCardStyle.gold,
+              ),
+          ],
+        ),
       );
     }
     return Column(
@@ -98,33 +100,6 @@ class CityHero extends StatelessWidget {
       ],
     );
   }
-
-  Widget _buildTag(BuildContext context) => Container(
-    height: _tagHeight,
-    padding: const EdgeInsets.symmetric(horizontal: 20),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(_tagHeight),
-      gradient: const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Colors.white, Color(0xFFFFE9AE)],
-      ),
-      border: Border.all(color: AppColors.goldDark, width: 2.5),
-      boxShadow: const [
-        BoxShadow(color: AppColors.buttonEdge, offset: Offset(0, 4)),
-      ],
-    ),
-    child: Center(
-      widthFactor: 1,
-      child: Text(
-        formatMoney(amount),
-        style: Theme.of(context).textTheme.headlineMedium
-            ?.copyWith(fontSize: 26, height: 1.1, color: _tagInk),
-      ),
-    ),
-  );
-
-  static const _tagInk = Color(0xFF5A2A08);
 }
 
 /// Light rays, a skyline and a street, all shades of the group's colour.

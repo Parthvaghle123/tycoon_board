@@ -1,4 +1,5 @@
-/// Cities of one colour, with the rent of each city in the group.
+/// Tiles that belong together, with the rent of each tile in the group: the
+/// cities of one colour, or the four utilities.
 enum CityGroup {
   lime([10, 20], 180),
   blue([15, 30, 45], 350),
@@ -7,9 +8,12 @@ enum CityGroup {
   green([35, 70], 550),
   brown([40, 80, 120], 650),
   purple([45, 90], 700),
-  red([70, 140, 280], 800);
+  red([70, 140, 280], 800),
 
-  const CityGroup(this.rents, this.maxRent);
+  /// Harbor, Railway, Electricity and Airport. They have no upgrades.
+  utility([35, 70, 105, 140], 140, isUpgradeable: false);
+
+  const CityGroup(this.rents, this.maxRent, {this.isUpgradeable = true});
 
   static const maxLevel = 3;
 
@@ -18,6 +22,7 @@ enum CityGroup {
 
   /// Rent of a city that has all [maxLevel] upgrades.
   final int maxRent;
+  final bool isUpgradeable;
 
   int get cityCount => rents.length;
 

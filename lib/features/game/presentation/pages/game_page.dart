@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/night_background.dart';
+import '../../domain/board_tile.dart';
 import '../../domain/game_setup.dart';
 import '../../domain/game_state.dart';
 import '../providers/game_providers.dart';
@@ -12,7 +13,9 @@ import '../widgets/city_dialogs.dart';
 import '../widgets/game_board.dart';
 import '../widgets/game_dialogs.dart';
 import '../widgets/game_header.dart';
+import '../widgets/jail_dialog.dart';
 import '../widgets/player_panel.dart';
+import '../widgets/turn_clock.dart';
 import '../widgets/turn_controls.dart';
 
 /// Plays one game with the chosen [setup].
@@ -35,16 +38,19 @@ class GamePage extends ConsumerWidget {
     if ((leave ?? false) && context.mounted) Navigator.pop(context);
   }
 
-  /// Offers the city the current player has landed on.
+  /// Asks the current player about the tile they have landed on.
   Future<void> _showOffer(
     BuildContext context,
     WidgetRef ref,
     GameState game,
   ) async {
+    final clock = TurnClock(setup: setup);
     final accepted = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => CityOfferDialog(game: game),
+      builder: (_) => game.currentPlayer.tile.type == TileType.jail
+          ? JailDialog(game: game, clock: clock)
+          : CityOfferDialog(game: game, clock: clock),
     );
     if (!context.mounted) return;
     ref
@@ -68,14 +74,18 @@ class GamePage extends ConsumerWidget {
     }
   }
 
+  void _closePopups(BuildContext context) {
+    final page = ModalRoute.of(context);
+    Navigator.popUntil(context, (route) => route == page);
+  }
+
   Future<void> _showResult(
     BuildContext context,
     WidgetRef ref,
     GameState game,
   ) async {
-    // A leave question or city card may be open; the game is over, so close it.
-    final page = ModalRoute.of(context);
-    Navigator.popUntil(context, (route) => route == page);
+    // A leave question or city card may be open; the game is over.
+    _closePopups(context);
 
     final playAgain = await showDialog<bool>(
       context: context,
@@ -96,6 +106,9 @@ class GamePage extends ConsumerWidget {
     final game = ref.watch(provider);
     ref.listen(provider, (previous, next) {
       if (next.phase == previous?.phase) return;
+      if (previous?.phase == TurnPhase.deciding && next.secondsLeft <= 0) {
+        _closePopups(context);
+      }
       if (next.phase == TurnPhase.deciding) _showOffer(context, ref, next);
       if (next.phase == TurnPhase.finished) _showResult(context, ref, next);
     });
@@ -188,6 +201,9 @@ class GamePage extends ConsumerWidget {
                 playerIndex: index,
                 goal: game.setup.netWorthGoal,
                 isCurrent: index == game.currentIndex,
+                secondsLeft: index == game.currentIndex
+                    ? game.secondsLeft
+                    : GameState.turnSeconds,
                 layout: layout,
               ),
             ),

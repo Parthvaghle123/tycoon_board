@@ -86,44 +86,46 @@ class RentTable extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(height: 6),
-          _SectionTitle(
-            title: 'Upgrade cost and new rent',
-            color: color,
-            isShort: isShort,
-          ),
-          Row(
-            children: [
-              for (var i = 1; i <= CityGroup.maxLevel; i++)
-                Expanded(
-                  child: _Highlight(
-                    isCurrent: level == i,
-                    height: isShort ? 42 : 48,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        children: [
-                          Semantics(
-                            label: 'Upgrade $i',
-                            child: Row(
-                              children: [
-                                for (var star = 0; star < i; star++)
-                                  const Icon(
-                                    Icons.star_rounded,
-                                    size: 18,
-                                    color: Color(0xFFF2A011),
-                                  ),
-                              ],
+          if (group.isUpgradeable) ...[
+            const SizedBox(height: 6),
+            _SectionTitle(
+              title: 'Upgrade cost and new rent',
+              color: color,
+              isShort: isShort,
+            ),
+            Row(
+              children: [
+                for (var i = 1; i <= CityGroup.maxLevel; i++)
+                  Expanded(
+                    child: _Highlight(
+                      isCurrent: level == i,
+                      height: isShort ? 42 : 48,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          children: [
+                            Semantics(
+                              label: 'Upgrade $i',
+                              child: Row(
+                                children: [
+                                  for (var star = 0; star < i; star++)
+                                    const Icon(
+                                      Icons.star_rounded,
+                                      size: 18,
+                                      color: Color(0xFFF2A011),
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
-                          _Rent(group.rentAtLevel(i)),
-                        ],
+                            _Rent(group.rentAtLevel(i)),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );

@@ -8,14 +8,19 @@ import '../../../../core/widgets/primary_button.dart';
 import '../../domain/board_tile.dart';
 import '../../domain/game_state.dart';
 import 'city_hero.dart';
+import 'offer_widgets.dart';
 import 'rent_table.dart';
+import 'utility_icons.dart';
 
 /// Offers the city the current player is on: to buy it when it is free, or to
 /// upgrade it when it is theirs. Closes with true when they accept.
 class CityOfferDialog extends StatelessWidget {
-  const CityOfferDialog({super.key, required this.game});
+  const CityOfferDialog({super.key, required this.game, this.clock});
 
   final GameState game;
+
+  /// Shows the time that is left, since the popup hides the player cards.
+  final Widget? clock;
 
   @override
   Widget build(BuildContext context) {
@@ -36,17 +41,22 @@ class CityOfferDialog extends StatelessWidget {
       canPop: false,
       child: GamePopup(
         title: tile.name,
+        corner: clock,
         child: Column(
           children: [
             if (isUpgrade)
               CityHero.tower(group: group, amount: cost, level: level)
             else
-              CityHero.sale(group: group, amount: cost),
+              CityHero.sale(
+                group: group,
+                amount: cost,
+                icon: utilityIcons[tile.type],
+              ),
             const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
-                  child: _ChangeCard(
+                  child: ChangeCard(
                     leading: PlayerPawn(
                       playerIndex: game.currentIndex,
                       height: 34,
@@ -59,7 +69,7 @@ class CityOfferDialog extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _ChangeCard(
+                  child: ChangeCard(
                     leading: const Icon(
                       Icons.home_rounded,
                       color: AppColors.gold,
@@ -79,33 +89,12 @@ class CityOfferDialog extends StatelessWidget {
               level: level,
             ),
             const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: PrimaryButton(
-                    label: 'Pass',
-                    icon: Icons.close_rounded,
-                    style: PrimaryButtonStyle.red,
-                    onPressed: () => Navigator.pop(context, false),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Opacity(
-                    opacity: canPay ? 1 : 0.45,
-                    child: PrimaryButton(
-                      label: isUpgrade ? 'Upgrade' : 'Buy',
-                      icon: isUpgrade
-                          ? Icons.arrow_upward_rounded
-                          : Icons.check_rounded,
-                      style: PrimaryButtonStyle.green,
-                      onPressed: canPay
-                          ? () => Navigator.pop(context, true)
-                          : null,
-                    ),
-                  ),
-                ),
-              ],
+            OfferButtons(
+              acceptLabel: isUpgrade ? 'Upgrade' : 'Buy',
+              acceptIcon: isUpgrade
+                  ? Icons.arrow_upward_rounded
+                  : Icons.check_rounded,
+              canAccept: canPay,
             ),
           ],
         ),
@@ -139,9 +128,12 @@ class CityDetailsDialog extends StatelessWidget {
       onClose: () => Navigator.pop(context),
       child: Column(
         children: [
-          CityHero.tower(group: group, amount: tile.price!, level: level),
+          if (utilityIcons[tile.type] case final icon?)
+            CityHero.utility(group: group, amount: tile.price!, icon: icon)
+          else
+            CityHero.tower(group: group, amount: tile.price!, level: level),
           const SizedBox(height: 10),
-          _Panel(
+          InfoPanel(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -182,110 +174,19 @@ class CityDetailsDialog extends StatelessWidget {
             )
           else
             Text(
-              level == CityGroup.maxLevel
-                  ? 'Fully upgraded'
-                  : 'Own every city of this colour to upgrade. '
-                        'An upgrade costs as much as its new rent.',
+              switch (tile.type) {
+                _ when !group.isUpgradeable =>
+                  'The rent grows with each one you own.',
+                _ when level == CityGroup.maxLevel => 'Fully upgraded',
+                _ =>
+                  'Own every city of this colour to upgrade. '
+                      'An upgrade costs as much as its new rent.',
+              },
               textAlign: TextAlign.center,
               style: textTheme.bodySmall?.copyWith(
                 color: AppColors.textSecondary,
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child, this.borderColor});
-
-  final Widget child;
-  final Color? borderColor;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 54,
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(
-      color: const Color(0x80090C2C),
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(
-        color: borderColor ?? const Color(0x33FFFFFF),
-        width: 1.5,
-      ),
-    ),
-    child: child,
-  );
-}
-
-/// An amount now and, after an arrow, what it will become.
-class _ChangeCard extends StatelessWidget {
-  const _ChangeCard({
-    required this.leading,
-    required this.label,
-    required this.before,
-    required this.after,
-    this.isWarning = false,
-  });
-
-  final Widget leading;
-  final String label;
-  final int before;
-  final int? after;
-  final bool isWarning;
-
-  @override
-  Widget build(BuildContext context) {
-    const warning = Color(0xFFFF8F85);
-    final textTheme = Theme.of(context).textTheme;
-    final valueStyle = textTheme.titleMedium?.copyWith(height: 1.15);
-
-    return _Panel(
-      borderColor: isWarning ? warning : null,
-      child: Row(
-        children: [
-          leading,
-          const SizedBox(width: 6),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: textTheme.bodySmall?.copyWith(
-                      height: 1.15,
-                      color: isWarning ? warning : AppColors.textSecondary,
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Text(formatMoney(before), style: valueStyle),
-                      if (after case final after?) ...[
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 3),
-                          child: Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 16,
-                            color: Colors.white70,
-                          ),
-                        ),
-                        Text(
-                          formatMoney(after),
-                          style: valueStyle?.copyWith(
-                            color: AppColors.buttonRim,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
     );

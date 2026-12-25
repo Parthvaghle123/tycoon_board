@@ -27,6 +27,7 @@ void main() {
       CityGroup.brown: [40, 80, 120],
       CityGroup.purple: [45, 90],
       CityGroup.red: [70, 140, 280],
+      CityGroup.utility: [35, 70, 105, 140],
     };
     expected.forEach((group, rents) {
       final cities = citiesOf(group);
@@ -91,6 +92,29 @@ void main() {
           .canUpgrade(1),
       isFalse,
     );
+  });
+
+  test('utilities have their own prices and no upgrades', () {
+    final utilities = citiesOf(CityGroup.utility);
+    expect(
+      {
+        for (final index in utilities)
+          boardTiles[index].name: boardTiles[index].price,
+      },
+      {'Harbor': 135, 'Railway': 180, 'Electricity': 230, 'Airport': 250},
+    );
+    final game = stateWith(
+      GamePlayer(name: 'A', cities: {for (final index in utilities) index: 0}),
+    );
+    expect(game.canUpgrade(utilities.first), isFalse);
+  });
+
+  test('a player who cannot pay the fine goes to jail', () {
+    final player = stateWith(
+      const GamePlayer(name: 'A', position: 14, cash: 149),
+    ).payFine().players[0];
+    expect(player.jailTurns, 3);
+    expect(player.cash, 149);
   });
 
   test('buying takes the price and keeps the net worth', () {
