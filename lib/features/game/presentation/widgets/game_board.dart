@@ -11,6 +11,7 @@ import 'board_camera.dart';
 import 'board_painters.dart';
 import 'board_tile_view.dart';
 import 'start_bonus_badge.dart';
+import 'upgrade_badge.dart';
 
 /// The board in 3D: 28 raised tiles around the bank, with the players' pawns.
 /// Dragging sideways turns it all the way round; dragging up or down tilts it.
@@ -208,6 +209,13 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
         ),
     ];
 
+    // Upgrades are bought before the roll.
+    final upgradeable = [
+      if (game.canRollHere)
+        for (final index in game.currentPlayer.cities.keys)
+          if (game.canUpgrade(index)) index,
+    ];
+
     return SizedBox.square(
       dimension: size,
       child: RawGestureDetector(
@@ -271,6 +279,8 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
                     ),
                   ),
                 ),
+                for (final index in upgradeable)
+                  _buildUpgradeBadge(index, camera),
                 if (game.event is StartBonusPaid)
                   Positioned.fill(
                     child: IgnorePointer(
@@ -292,6 +302,31 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
             );
           },
         ),
+      ),
+    );
+  }
+
+  /// On the inner edge of the tile, where it hides neither the name nor the
+  /// rent.
+  Widget _buildUpgradeBadge(int index, BoardCamera camera) {
+    final inwards = switch (index ~/ (_tilesPerSide - 1)) {
+      0 => const Offset(1, 0),
+      1 => const Offset(0, 1),
+      2 => const Offset(-1, 0),
+      _ => const Offset(0, -1),
+    };
+    final at = _centerOf(index) + inwards * (_cell * 0.77);
+    final top = (at.dx, at.dy, _tileHeight);
+    final tileSize = _tileWidth * camera.scaleAt(top);
+    final badgeSize = math.max(tileSize * 0.52, 20.0);
+
+    return Positioned.fromRect(
+      key: ValueKey('upgrade-$index'),
+      rect: Rect.fromCircle(center: camera.project(top), radius: badgeSize / 2),
+      child: UpgradeBadge(
+        cityName: boardTiles[index].name,
+        size: badgeSize,
+        onTap: () => widget.onCityTap(index),
       ),
     );
   }

@@ -19,6 +19,7 @@ import 'package:tycoon_board/features/game/presentation/widgets/jail_dialog.dart
 import 'package:tycoon_board/features/game/presentation/widgets/player_panel.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/start_bonus_badge.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/turn_clock.dart';
+import 'package:tycoon_board/features/game/presentation/widgets/upgrade_badge.dart';
 import 'package:tycoon_board/features/quick_play/domain/quick_play_mode.dart';
 
 /// Opens a game in which the die always shows [die]. A die has no 7, but it
@@ -57,6 +58,16 @@ Future<GameState Function()> openGame(
     tester.element(find.byType(GamePage)),
   );
   return () => container.read(gameControllerProvider(setup));
+}
+
+/// Starts with the given players.
+class _GameWithPlayers extends GameController {
+  _GameWithPlayers(super.setup, this.players);
+
+  final List<GamePlayer> players;
+
+  @override
+  GameState build() => super.build().copyWith(players: players);
 }
 
 /// Gives every player [cash] to start with.
@@ -104,6 +115,75 @@ void main() {
     for (final (index, tile) in boardTiles.indexed) {
       expect(tile.type.isCorner, index % 7 == 0, reason: tile.name);
     }
+  });
+
+  group('upgrade icons', () {
+    Future<GameState Function()> open(
+      WidgetTester tester,
+      List<GamePlayer> players,
+    ) async {
+      final setup = GameSetup(
+        mode: QuickPlayMode.twoPlayers,
+        rounds: 20,
+        netWorthGoal: 7000,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            dieProvider.overrideWithValue(() => 1),
+            gameControllerProvider.overrideWith2(
+              (setup) => _GameWithPlayers(setup, players),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            home: GamePage(setup: setup),
+          ),
+        ),
+      );
+      await passTime(tester, const Duration(milliseconds: 1500));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(GamePage)),
+      );
+      return () => container.read(gameControllerProvider(setup));
+    }
+
+    Finder badge(int index) => find.byKey(ValueKey('upgrade-$index'));
+
+    testWidgets('are on the cities that can be upgraded, and open them', (
+      tester,
+    ) async {
+      final game = await open(tester, const [
+        // A whole group, and one city of another group.
+        GamePlayer(name: 'Player 1', cities: {1: 0, 2: 3, 3: 0}),
+        GamePlayer(name: 'Player 2', cities: {8: 0}),
+      ]);
+      expect(find.byType(UpgradeBadge), findsOneWidget);
+      await tester.tap(badge(1));
+      await passTime(tester, const Duration(milliseconds: 500));
+      await tester.tap(find.textContaining('Upgrade \$'));
+      await passTime(tester, const Duration(milliseconds: 500));
+      expect(game().levelOf(1), 1);
+    });
+
+    testWidgets('are missing without the cash', (tester) async {
+      await open(tester, const [
+        GamePlayer(name: 'Player 1', cash: 10, cities: {1: 0, 2: 0}),
+        GamePlayer(name: 'Player 2'),
+      ]);
+      expect(find.byType(UpgradeBadge), findsNothing);
+    });
+
+    testWidgets('are only there in the turn of the owner', (tester) async {
+      await open(tester, const [
+        GamePlayer(name: 'Player 1'),
+        GamePlayer(name: 'Player 2', cities: {1: 0, 2: 0}),
+      ]);
+      expect(find.byType(UpgradeBadge), findsNothing);
+      await tester.tap(find.text('Roll'));
+      await passTime(tester, const Duration(seconds: 4));
+      expect(find.byType(UpgradeBadge), findsNWidgets(2));
+    });
   });
 
   testWidgets('tiles are placed clockwise from the bottom left', (
