@@ -17,7 +17,7 @@ final authStateProvider = StreamProvider<AppUser?>(
   (ref) => ref.watch(authRepositoryProvider).authStateChanges(),
 );
 
-enum AuthAction { google, guest, signOut }
+enum AuthAction { google, guest, signOut, delete }
 
 class AuthActionState {
   const AuthActionState({this.inProgress, this.message});
@@ -49,16 +49,28 @@ class AuthController extends Notifier<AuthActionState> {
   Future<void> signOut() =>
       _run(AuthAction.signOut, (repository) => repository.signOut());
 
-  Future<void> _run(
+  /// Returns whether the account is gone.
+  Future<bool> deleteAccount() => _run(
+    AuthAction.delete,
+    (repository) => repository.deleteAccount(),
+    successMessage: 'Your account has been deleted.',
+  );
+
+  /// Returns whether [body] succeeded.
+  Future<bool> _run(
     AuthAction action,
-    Future<void> Function(AuthRepository repository) body,
-  ) async {
-    if (state.isBusy) return;
+    Future<void> Function(AuthRepository repository) body, {
+    String? successMessage,
+  }) async {
+    if (state.isBusy) return false;
     state = AuthActionState(inProgress: action);
 
     String? message;
+    var isDone = false;
     try {
       await body(ref.read(authRepositoryProvider));
+      isDone = true;
+      message = successMessage;
     } on AuthCancelled {
       // Nothing to tell the user.
     } on AuthFailure catch (failure) {
@@ -70,5 +82,6 @@ class AuthController extends Notifier<AuthActionState> {
 
     // Signing in or out replaces the page, which may dispose this controller.
     if (ref.mounted) state = AuthActionState(message: message);
+    return isDone;
   }
 }

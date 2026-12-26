@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/domain/app_user.dart';
+import '../../../auth/presentation/widgets/player_avatar.dart';
 import '../../domain/player_stats.dart';
 import 'home_icons.dart';
-import 'player_avatar.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({

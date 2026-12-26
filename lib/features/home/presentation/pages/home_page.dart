@@ -7,9 +7,12 @@ import '../../../../core/widgets/app_message.dart';
 import '../../../../core/widgets/night_background.dart';
 import '../../../auth/domain/app_user.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../profile/presentation/pages/profile_page.dart';
+import '../../../profile/presentation/providers/stats_providers.dart';
 import '../../../quick_play/presentation/pages/quick_play_page.dart';
+import '../../../settings/presentation/pages/settings_page.dart';
+import '../../../settings/presentation/widgets/account_action_dialog.dart';
 import '../widgets/home_dashboard.dart';
-import '../widgets/settings_sheet.dart';
 
 /// Main menu shown once the user is signed in.
 class HomePage extends ConsumerWidget {
@@ -29,20 +32,41 @@ class HomePage extends ConsumerWidget {
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.2,
         child: Scaffold(
-          body: NightBackground(
-            child: SafeArea(
-              child: HomeDashboard(
-                user: user,
-                onComingSoon: (feature) =>
-                    showAppMessage(context, '$feature is coming soon.'),
-                onQuickPlay: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const QuickPlayPage(),
+          body: Stack(
+            children: [
+              NightBackground(
+                child: SafeArea(
+                  child: HomeDashboard(
+                    user: user,
+                    onComingSoon: (feature) =>
+                        showAppMessage(context, '$feature is coming soon.'),
+                    onQuickPlay: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const QuickPlayPage(),
+                      ),
+                    ),
+                    onProfile: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ProfilePage(user: user),
+                      ),
+                    ),
+                    onSettings: () => _openSettings(context, ref),
                   ),
                 ),
-                onSettings: () => _openSettings(context, ref),
               ),
-            ),
+              // Logging out and deleting the account take a moment.
+              if (ref.watch(
+                authControllerProvider.select((auth) => auth.isBusy),
+              ))
+                const Positioned.fill(
+                  child: ColoredBox(
+                    color: Color(0xB3000000),
+                    child: Center(
+                      child: CircularProgressIndicator(color: AppColors.gold),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -50,13 +74,21 @@ class HomePage extends ConsumerWidget {
   }
 
   Future<void> _openSettings(BuildContext context, WidgetRef ref) async {
-    final signOut = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      builder: (_) => SettingsSheet(user: user),
+    final action = await Navigator.of(context).push(
+      MaterialPageRoute<AccountAction>(
+        builder: (_) => SettingsPage(user: user),
+      ),
     );
-    if ((signOut ?? false) && context.mounted) {
-      await ref.read(authControllerProvider.notifier).signOut();
+    if (action == null || !context.mounted) return;
+
+    final auth = ref.read(authControllerProvider.notifier);
+    switch (action) {
+      case AccountAction.logOut:
+        await auth.signOut();
+      case AccountAction.delete:
+        // This page is replaced as soon as the account is gone.
+        final stats = ref.read(statsRepositoryProvider);
+        if (await auth.deleteAccount()) await stats.delete(user.id);
     }
   }
 }

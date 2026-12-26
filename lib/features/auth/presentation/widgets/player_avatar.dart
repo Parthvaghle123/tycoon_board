@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../auth/domain/app_user.dart';
+import '../../domain/app_user.dart';
 
 /// The account photo, or the first letter of the name when there is none.
 class PlayerAvatar extends StatelessWidget {
@@ -16,11 +16,15 @@ class PlayerAvatar extends StatelessWidget {
       color: AppColors.lilac,
       alignment: Alignment.center,
       child: user.isGuest
-          ? const Icon(Icons.person_rounded, color: AppColors.purple, size: 32)
+          ? Icon(
+              Icons.person_rounded,
+              color: AppColors.purple,
+              size: size * 0.62,
+            )
           : Text(
               user.label.characters.first.toUpperCase(),
               style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(color: AppColors.purple),
+                  ?.copyWith(color: AppColors.purple, fontSize: size * 0.39),
             ),
     );
 
@@ -31,7 +35,7 @@ class PlayerAvatar extends StatelessWidget {
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(size * 0.34),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.3),
@@ -41,7 +45,7 @@ class PlayerAvatar extends StatelessWidget {
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(size * 0.34 - 2),
           child: user.photoUrl == null
               ? initial
               : Image.network(

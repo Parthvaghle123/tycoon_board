@@ -9,4 +9,7 @@ abstract interface class AuthRepository {
   Future<void> signInAsGuest();
 
   Future<void> signOut();
+
+  /// Deletes the account for good. May ask the user to sign in once more.
+  Future<void> deleteAccount();
 }

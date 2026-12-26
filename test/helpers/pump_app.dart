@@ -41,6 +41,17 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async => _changes.add(null);
+
+  /// Completes the running [deleteAccount] when set.
+  Completer<void>? deletion;
+
+  @override
+  Future<void> deleteAccount() async {
+    calls.add('delete');
+    await deletion?.future;
+    if (error case final error?) throw error;
+    _changes.add(null);
+  }
 }
 
 Future<void> pumpApp(WidgetTester tester, {AuthRepository? auth}) async {

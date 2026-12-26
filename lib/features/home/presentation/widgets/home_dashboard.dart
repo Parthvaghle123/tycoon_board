@@ -16,6 +16,7 @@ class HomeDashboard extends ConsumerWidget {
     required this.user,
     required this.onComingSoon,
     required this.onQuickPlay,
+    required this.onProfile,
     required this.onSettings,
   });
 
@@ -29,6 +30,7 @@ class HomeDashboard extends ConsumerWidget {
   /// Called with the name of a feature that is not built yet.
   final ValueChanged<String> onComingSoon;
   final VoidCallback onQuickPlay;
+  final VoidCallback onProfile;
   final VoidCallback onSettings;
 
   @override
@@ -116,7 +118,7 @@ class HomeDashboard extends ConsumerWidget {
             subtitle: 'View Your Stats',
             style: GameCardStyle.orange,
             height: height,
-            onTap: () => onComingSoon('Profile'),
+            onTap: onProfile,
           ),
           GameModeCard(
             icon: Icons.settings_rounded,

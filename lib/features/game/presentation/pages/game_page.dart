@@ -22,7 +22,7 @@ import '../widgets/turn_controls.dart';
 
 /// Plays one game with the chosen [setup].
 class GamePage extends ConsumerWidget {
-  const GamePage({super.key, required this.setup});
+  const GamePage({super.key, required this.setup, this.onFinished});
 
   /// Height of everything except the board, in the compact layout.
   static const _fixedHeight = 306.0;
@@ -31,6 +31,9 @@ class GamePage extends ConsumerWidget {
   static const _roomyExtra = 105.0;
 
   final GameSetup setup;
+
+  /// Called once with every game that is played to its end.
+  final ValueChanged<GameState>? onFinished;
 
   Future<void> _confirmLeave(BuildContext context) async {
     final leave = await showDialog<bool>(
@@ -123,7 +126,10 @@ class GamePage extends ConsumerWidget {
         );
       }
       if (withPopup.contains(next.phase)) _showOffer(context, ref, next);
-      if (next.phase == TurnPhase.finished) _showResult(context, ref, next);
+      if (next.phase == TurnPhase.finished) {
+        onFinished?.call(next);
+        _showResult(context, ref, next);
+      }
     });
 
     return PopScope(

@@ -4,7 +4,12 @@ import '../theme/app_colors.dart';
 
 /// Gold-framed panel with a 3D edge and its [title] on a ribbon at the top.
 class RibbonPanel extends StatelessWidget {
-  const RibbonPanel({super.key, required this.title, required this.child});
+  const RibbonPanel({
+    super.key,
+    required this.title,
+    required this.child,
+    this.isCompact = false,
+  });
 
   /// How far the ribbon stands out above the frame.
   static const overhang = _ribbonHeight / 2;
@@ -14,6 +19,9 @@ class RibbonPanel extends StatelessWidget {
 
   final String title;
   final Widget child;
+
+  /// Leaves less room above and below the [child].
+  final bool isCompact;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -33,7 +41,12 @@ class RibbonPanel extends StatelessWidget {
       ],
     ),
     child: Container(
-      padding: const EdgeInsets.fromLTRB(16, _ribbonHeight / 2 + 14, 16, 18),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        _ribbonHeight / 2 + (isCompact ? 3 : 14),
+        16,
+        isCompact ? 10 : 18,
+      ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
         gradient: const RadialGradient(

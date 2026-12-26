@@ -29,7 +29,8 @@ void main() {
     expect(find.text('Asha'), findsOneWidget);
 
     await tap(tester, 'Settings');
-    await tap(tester, 'Sign Out');
+    await tap(tester, 'Log Out');
+    await tap(tester, 'Yes, Log Out');
     expect(find.byType(LoginPage), findsOneWidget);
     expect(find.byType(HomePage), findsNothing);
   });

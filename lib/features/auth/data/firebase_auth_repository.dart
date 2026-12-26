@@ -29,11 +29,7 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signInWithGoogle() => _guard(() async {
-    await _initializeGoogle();
-    final account = await _googleSignIn.authenticate();
-    await _auth.signInWithCredential(
-      GoogleAuthProvider.credential(idToken: account.authentication.idToken),
-    );
+    await _auth.signInWithCredential(await _askGoogleAccount());
   });
 
   @override
@@ -46,6 +42,41 @@ class FirebaseAuthRepository implements AuthRepository {
     await _initializeGoogle();
     await _googleSignIn.signOut();
   });
+
+  @override
+  Future<void> deleteAccount() => _guard(() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    final isGuest = user.isAnonymous;
+
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      // Firebase only deletes accounts that have signed in recently.
+      if (e.code != 'requires-recent-login' || isGuest) rethrow;
+      await user.reauthenticateWithCredential(await _askGoogleAccount());
+      await user.delete();
+    }
+
+    if (isGuest) return;
+    // Also take back the app's access to the Google account.
+    try {
+      await _initializeGoogle();
+      await _googleSignIn.disconnect();
+    } on Exception catch (e) {
+      // The account is already gone, so this is not worth an error.
+      debugPrint('Google disconnect failed: $e');
+    }
+  });
+
+  /// Lets the user pick their Google account.
+  Future<AuthCredential> _askGoogleAccount() async {
+    await _initializeGoogle();
+    final account = await _googleSignIn.authenticate();
+    return GoogleAuthProvider.credential(
+      idToken: account.authentication.idToken,
+    );
+  }
 
   // GoogleSignIn must be initialized exactly once.
   Future<void> _initializeGoogle() => _googleInitialization ??= _googleSignIn
@@ -74,6 +105,8 @@ class FirebaseAuthRepository implements AuthRepository {
   static String _messageFor(String code) => switch (code) {
     'account-exists-with-different-credential' =>
       'This email is already used with another sign-in method.',
+    'user-mismatch' => 'Please choose the account you are logged in with.',
+    'requires-recent-login' => 'Please log in again and retry.',
     'user-disabled' => 'This account has been disabled.',
     'too-many-requests' => 'Too many attempts. Please try again later.',
     'network-request-failed' => 'No internet connection. Please try again.',
