@@ -1,15 +1,21 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../data/firebase_auth_repository.dart';
+import '../../data/user_records.dart';
 import '../../domain/app_user.dart';
 import '../../domain/auth_failure.dart';
 import '../../domain/auth_repository.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => FirebaseAuthRepository(FirebaseAuth.instance, GoogleSignIn.instance),
+  (ref) => FirebaseAuthRepository(
+    FirebaseAuth.instance,
+    GoogleSignIn.instance,
+    UserRecords(FirebaseFirestore.instance),
+  ),
 );
 
 /// The signed-in user, or null when signed out.

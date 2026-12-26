@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -6,26 +8,30 @@ import '../../../core/firebase/google_auth_config.dart';
 import '../domain/app_user.dart';
 import '../domain/auth_failure.dart';
 import '../domain/auth_repository.dart';
+import 'user_records.dart';
 
 class FirebaseAuthRepository implements AuthRepository {
-  FirebaseAuthRepository(this._auth, this._googleSignIn);
+  FirebaseAuthRepository(this._auth, this._googleSignIn, this._records);
 
   final FirebaseAuth _auth;
   final GoogleSignIn _googleSignIn;
+  final UserRecords _records;
   Future<void>? _googleInitialization;
 
   @override
-  Stream<AppUser?> authStateChanges() => _auth.authStateChanges().map(
-    (user) => user == null
-        ? null
-        : AppUser(
-            id: user.uid,
-            isGuest: user.isAnonymous,
-            displayName: user.displayName,
-            email: user.email,
-            photoUrl: user.photoURL,
-          ),
-  );
+  Stream<AppUser?> authStateChanges() => _auth.authStateChanges().map((user) {
+    if (user == null) return null;
+    // Runs after every login, whatever the method, and when the app starts.
+    // So accounts from before there were records get one too.
+    unawaited(_records.save(user));
+    return AppUser(
+      id: user.uid,
+      isGuest: user.isAnonymous,
+      displayName: user.displayName,
+      email: user.email,
+      photoUrl: user.photoURL,
+    );
+  });
 
   @override
   Future<void> signInWithGoogle() => _guard(() async {
@@ -49,13 +55,14 @@ class FirebaseAuthRepository implements AuthRepository {
     if (user == null) return;
     final isGuest = user.isAnonymous;
 
+    // Only the user may delete their record, so it has to go first.
+    await _records.delete(user);
     try {
-      await user.delete();
-    } on FirebaseAuthException catch (e) {
-      // Firebase only deletes accounts that have signed in recently.
-      if (e.code != 'requires-recent-login' || isGuest) rethrow;
-      await user.reauthenticateWithCredential(await _askGoogleAccount());
-      await user.delete();
+      await _deleteLogin(user);
+    } catch (_) {
+      // The account stays, so it keeps its record.
+      unawaited(_records.save(user));
+      rethrow;
     }
 
     if (isGuest) return;
@@ -68,6 +75,17 @@ class FirebaseAuthRepository implements AuthRepository {
       debugPrint('Google disconnect failed: $e');
     }
   });
+
+  Future<void> _deleteLogin(User user) async {
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      // Firebase only deletes accounts that have signed in recently.
+      if (e.code != 'requires-recent-login' || user.isAnonymous) rethrow;
+      await user.reauthenticateWithCredential(await _askGoogleAccount());
+      await user.delete();
+    }
+  }
 
   /// Lets the user pick their Google account.
   Future<AuthCredential> _askGoogleAccount() async {
@@ -99,6 +117,9 @@ class FirebaseAuthRepository implements AuthRepository {
     } on FirebaseAuthException catch (e) {
       debugPrint('Firebase Auth failed: $e');
       throw AuthFailure(_messageFor(e.code));
+    } on FirebaseException catch (e) {
+      debugPrint('Firestore failed: $e');
+      throw AuthFailure(_messageFor(e.code));
     }
   }
 
@@ -109,7 +130,9 @@ class FirebaseAuthRepository implements AuthRepository {
     'requires-recent-login' => 'Please log in again and retry.',
     'user-disabled' => 'This account has been disabled.',
     'too-many-requests' => 'Too many attempts. Please try again later.',
-    'network-request-failed' => 'No internet connection. Please try again.',
+    'network-request-failed' ||
+    'unavailable' ||
+    'deadline-exceeded' => 'No internet connection. Please try again.',
     'operation-not-allowed' ||
     'admin-restricted-operation' ||
     'configuration-not-found' =>
