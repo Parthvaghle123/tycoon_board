@@ -528,7 +528,7 @@ void main() {
       expect(game().currentIndex, 1);
     });
 
-    testWidgets('can send players to a city and buy it from its owner', (
+    testWidgets('sells a free city, and then charges visitors rent', (
       tester,
     ) async {
       final game = await openGame(
@@ -536,42 +536,30 @@ void main() {
         QuickPlayMode.twoPlayers,
         chance: const MoveToTile(22),
       );
-      for (var turn = 0; turn < 2; turn++) {
-        await land(tester);
-        expect(find.text('Go to Paris!'), findsOneWidget);
-        await tester.tap(find.text('Go'));
-        await passTime(tester, const Duration(seconds: 2));
-        expect(game().currentPlayer.position, 22);
-        expect(find.byType(CityOfferDialog), findsOneWidget);
-        expect(
-          find.text(r'Player 1 owns it and gets $350'),
-          turn == 0 ? findsNothing : findsOneWidget,
-        );
-        await tester.tap(find.text('Buy'));
-        await passTime(tester, const Duration(seconds: 2));
-        expect(game().ownerOf(22), turn);
-      }
-      expect(game().players[0].cash, 1000);
-      expect(game().players[1].cash, 650);
-    });
-
-    testWidgets('passing on the city of another player is free', (
-      tester,
-    ) async {
-      final game = await openGame(
-        tester,
-        QuickPlayMode.twoPlayers,
-        chance: const MoveToTile(22),
-      );
-      for (final answer in ['Buy', 'Pass']) {
-        await land(tester);
-        await tester.tap(find.text('Go'));
-        await passTime(tester, const Duration(seconds: 2));
-        await tester.tap(find.text(answer));
-        await passTime(tester, const Duration(seconds: 2));
-      }
+      await land(tester);
+      expect(find.text('Go to Paris!'), findsOneWidget);
+      expect(find.text('You move there and can buy it.'), findsOneWidget);
+      await tester.tap(find.text('Go'));
+      await passTime(tester, const Duration(seconds: 2));
+      await tester.tap(find.text('Buy'));
+      await passTime(tester, const Duration(seconds: 2));
       expect(game().ownerOf(22), 0);
-      expect(game().players[1].cash, 1000);
+      expect(game().players[0].cash, 650);
+
+      await land(tester);
+      expect(
+        find.text('You move there and pay rent to Player 1.'),
+        findsOneWidget,
+      );
+      expect(find.text('Rent'), findsOneWidget);
+      final rent = game().rentOf(22);
+      await tester.tap(find.text('Go'));
+      await passTime(tester, const Duration(milliseconds: 1500));
+      expect(find.byType(CityOfferDialog), findsNothing);
+      expect(find.text('Paid \$$rent rent to Player 1'), findsOneWidget);
+      expect(game().ownerOf(22), 0);
+      expect(game().players[0].cash, 650 + rent);
+      expect(game().players[1].cash, 1000 - rent);
     });
 
     testWidgets('is applied without an offer when the time runs out', (
@@ -595,7 +583,7 @@ void main() {
       expect(game().canRoll, isTrue);
     });
 
-    testWidgets('lets the robot buy a city from a person', (tester) async {
+    testWidgets('makes the robot pay rent to a person', (tester) async {
       final game = await openGame(
         tester,
         QuickPlayMode.ai,
@@ -606,9 +594,10 @@ void main() {
       await passTime(tester, const Duration(seconds: 2));
       await tester.tap(find.text('Buy'));
       await passTime(tester, const Duration(seconds: 8));
-      expect(game().ownerOf(22), 1);
-      expect(game().players[0].cash, 1000);
-      expect(game().players[1].cash, 650);
+      final rent = game().rentOf(22);
+      expect(game().ownerOf(22), 0);
+      expect(game().players[0].cash, 650 + rent);
+      expect(game().players[1].cash, 1000 - rent);
       expect(game().canRoll, isTrue);
     });
 

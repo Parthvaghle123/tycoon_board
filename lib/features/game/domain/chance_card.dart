@@ -31,7 +31,8 @@ class CashWon extends ChanceCard {
   final int amount;
 }
 
-/// Sends the player to a tile they may buy, even from another player.
+/// Sends the player to a tile they can buy, or pay rent on when another player
+/// owns it.
 class MoveToTile extends ChanceCard {
   const MoveToTile(this.tileIndex);
 

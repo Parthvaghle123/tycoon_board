@@ -137,14 +137,14 @@ void main() {
       );
     });
 
-    test('is only about cash when there is nothing left to buy', () {
+    test('is only about cash when there is nowhere to go', () {
       final random = Random(1);
       for (var i = 0; i < 100; i++) {
         expect(ChanceCard.draw(random, const []), isNot(isA<MoveToTile>()));
       }
     });
 
-    test('sends players to all 24 tiles for sale except their own', () {
+    test('sends players to all 24 cities and utilities except their own', () {
       final game = stateWith(
         const GamePlayer(name: 'A', cities: {1: 0}),
         const GamePlayer(name: 'B', cities: {2: 0}),
@@ -171,21 +171,22 @@ void main() {
       expect(game.players[0].cash, 1000);
     });
 
-    test('an upgraded city changes hands at its full value', () {
+    test('leads to rent, not to a sale, on the city of another player', () {
       const owner = GamePlayer(name: 'B', cities: {1: 2, 2: 0});
-      const visitor = GamePlayer(name: 'A', position: 1);
-      expect(stateWith(visitor, owner).canBuy, isFalse);
+      const visitor = GamePlayer(name: 'A', position: 7);
+      final game = withCard(
+        const MoveToTile(1),
+        visitor,
+        owner,
+      ).applyChanceCard();
+      expect(game.canBuy, isFalse);
+      expect(game.buyCity().ownerOf(1), 1);
 
-      final before = withCard(const MoveToTile(1), visitor, owner);
-      final after = before.buyCity();
-      // Rio with the upgrades for $75 and $125.
-      expect(after.players[0].cash, 700);
-      expect(after.players[1].cash, 1300);
-      expect(after.players[0].cities, {1: 2});
-      expect(after.players[1].cities, {2: 0});
-      for (final player in [0, 1]) {
-        expect(after.players[player].netWorth, before.players[player].netWorth);
-      }
+      final rent = game.rentOf(1);
+      final after = game.payRent();
+      expect(after.players[0].cash, 1000 - rent);
+      expect(after.players[1].cash, 1000 + rent);
+      expect(after.ownerOf(1), 1);
     });
   });
 

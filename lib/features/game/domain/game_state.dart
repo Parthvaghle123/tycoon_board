@@ -125,10 +125,7 @@ class StartBonusPaid extends GameEvent {
 }
 
 class CityBought extends GameEvent {
-  const CityBought({this.sellerIndex});
-
-  /// The player who owned the city before, if any.
-  final int? sellerIndex;
+  const CityBought();
 }
 
 /// Cash won, or lost when [change] is negative, on "?".
@@ -318,28 +315,20 @@ class GameState {
         : group.rents[players[owner].citiesIn(group) - 1];
   }
 
-  /// What a city costs now: its price, plus the upgrades its owner has paid.
+  /// What a city is worth now: its price, plus the upgrades its owner has paid.
   int purchasePriceOf(int tileIndex) =>
       GamePlayer._valueOf(tileIndex, levelOf(tileIndex));
 
-  /// Whether the city the current player is on is for sale to them. A city of
-  /// another player is, but only when "?" has sent them there.
-  bool get isForSale {
-    final position = currentPlayer.position;
-    if (currentPlayer.tile.price == null) return false;
-    final owner = ownerOf(position);
-    if (owner == null) return true;
-    final card = chanceCard;
-    return owner != currentIndex &&
-        card is MoveToTile &&
-        card.tileIndex == position;
-  }
+  /// Whether nobody owns the city or utility that the current player is on.
+  bool get isForSale =>
+      currentPlayer.tile.price != null &&
+      ownerOf(currentPlayer.position) == null;
 
   bool get canBuy =>
       isForSale &&
       currentPlayer.cash >= purchasePriceOf(currentPlayer.position);
 
-  /// Tiles that "?" can send the current player to: all they could buy.
+  /// Tiles that "?" can send the current player to: all they do not own.
   List<int> get chanceTargets => [
     for (final (index, tile) in boardTiles.indexed)
       if (tile.price != null && !currentPlayer.cities.containsKey(index)) index,
@@ -404,27 +393,17 @@ class GameState {
     }, event: isStart ? const StartBonusPaid() : null);
   }
 
-  /// Buys the current city. When another player owns it, they get the money
-  /// and the city keeps its upgrades.
+  /// Buys the current city from the bank.
   GameState buyCity() {
     if (!canBuy) return this;
     final player = currentPlayer;
     final position = player.position;
-    final price = purchasePriceOf(position);
-    final seller = ownerOf(position);
-    final changed = {
+    return _withPlayers({
       currentIndex: player.copyWith(
-        cash: player.cash - price,
-        cities: {...player.cities, position: levelOf(position)},
+        cash: player.cash - purchasePriceOf(position),
+        cities: {...player.cities, position: 0},
       ),
-    };
-    if (seller != null) {
-      changed[seller] = players[seller].copyWith(
-        cash: players[seller].cash + price,
-        cities: {...players[seller].cities}..remove(position),
-      );
-    }
-    return _withPlayers(changed, event: CityBought(sellerIndex: seller));
+    }, event: const CityBought());
   }
 
   /// Puts the current player on a tile without walking there.

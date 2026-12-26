@@ -68,9 +68,6 @@ class TurnControls extends StatelessWidget {
   String? get _eventText => switch (game.event) {
     null => null,
     StartBonusPaid() => 'Got ${formatMoney(GamePlayer.startBonus)} from Start',
-    CityBought(:final sellerIndex?) =>
-      'Bought ${game.currentPlayer.tile.name} '
-          'from ${game.players[sellerIndex].name}',
     CityBought() => 'Bought ${game.currentPlayer.tile.name}',
     ChanceCash(:final change) =>
       change < 0

@@ -59,7 +59,7 @@ class ChanceDialog extends StatelessWidget {
     final tile = boardTiles[tileIndex];
     final owner = game.ownerOf(tileIndex);
     final ownerName = owner == null ? null : game.players[owner].name;
-    final price = game.purchasePriceOf(tileIndex);
+    final cost = owner == null ? tile.price! : game.rentOf(tileIndex);
 
     return _build(
       context,
@@ -67,11 +67,11 @@ class ChanceDialog extends StatelessWidget {
       icon: utilityIcons[tile.type] ?? Icons.location_city_rounded,
       tag: tile.name,
       headline: 'Go to ${tile.name}!',
-      detail: game.currentPlayer.cash < price
+      detail: ownerName != null
+          ? 'You move there and pay rent to $ownerName.'
+          : game.currentPlayer.cash < cost
           ? 'You move there, but it costs more than you have.'
-          : ownerName == null
-          ? 'You move there and can buy it.'
-          : 'You move there and can buy it from $ownerName.',
+          : 'You move there and can buy it.',
       panels: [
         _InfoCard(
           leading: const Icon(
@@ -79,8 +79,8 @@ class ChanceDialog extends StatelessWidget {
             color: AppColors.gold,
             size: 28,
           ),
-          label: 'Price',
-          value: formatMoney(price),
+          label: owner == null ? 'Price' : 'Rent',
+          value: formatMoney(cost),
         ),
         _InfoCard(
           leading: owner == null

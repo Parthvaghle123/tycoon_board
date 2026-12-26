@@ -13,7 +13,7 @@ import 'rent_table.dart';
 import 'utility_icons.dart';
 
 /// Offers the city the current player is on: to upgrade it when it is theirs,
-/// or else to buy it, from its owner if it has one. Closes with true when they accept.
+/// or else to buy it. Closes with true when they accept.
 class CityOfferDialog extends StatelessWidget {
   const CityOfferDialog({super.key, required this.game, this.clock});
 
@@ -30,7 +30,6 @@ class CityOfferDialog extends StatelessWidget {
     final group = tile.group!;
     final owner = game.ownerOf(index);
     final isUpgrade = owner == game.currentIndex;
-    final seller = isUpgrade || owner == null ? null : game.players[owner];
 
     // What the player will have after accepting.
     final level = game.levelOf(index) + (isUpgrade ? 1 : 0);
@@ -54,12 +53,6 @@ class CityOfferDialog extends StatelessWidget {
                 group: group,
                 amount: cost,
                 icon: utilityIcons[tile.type],
-              ),
-            if (seller != null)
-              Text(
-                '${seller.name} owns it and gets ${formatMoney(cost)}',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
               ),
             const SizedBox(height: 10),
             Row(
