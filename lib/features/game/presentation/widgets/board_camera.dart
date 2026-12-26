@@ -71,18 +71,19 @@ class BoardCamera {
   /// Pixels that one unit takes up at [point].
   double scaleAt(Point3 point) => _scale / _perspective(point);
 
+  /// Where the viewer is.
+  late final Point3 eye = (
+    _distance * _sinTilt * _sinYaw,
+    _distance * _sinTilt * _cosYaw,
+    _distance * _cosTilt,
+  );
+
   /// Whether the outside of a face through [point] can be seen.
-  bool sees(Point3 point, Point3 normal) {
-    final eye = (
-      _distance * _sinTilt * _sinYaw,
-      _distance * _sinTilt * _cosYaw,
-      _distance * _cosTilt,
-    );
-    return normal.$1 * (eye.$1 - point.$1) +
-            normal.$2 * (eye.$2 - point.$2) +
-            normal.$3 * (eye.$3 - point.$3) >
-        0;
-  }
+  bool sees(Point3 point, Point3 normal) =>
+      normal.$1 * (eye.$1 - point.$1) +
+          normal.$2 * (eye.$2 - point.$2) +
+          normal.$3 * (eye.$3 - point.$3) >
+      0;
 
   /// How bright a face is, around 1. The light stays at the viewer's upper
   /// left while the board turns.

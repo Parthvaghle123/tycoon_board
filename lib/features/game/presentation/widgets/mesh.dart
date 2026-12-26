@@ -1,17 +1,43 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
 import 'board_camera.dart';
 import 'scene_canvas.dart';
 
-typedef _Face = ({
-  List<Point3> points,
-  Point3 normal,
-  Color color,
-  int layer,
-  bool isBright,
-});
+/// A flat side of a model. A class rather than a record, since sorting records
+/// is many times slower.
+class _Face {
+  _Face(
+    this.points,
+    this.normal,
+    this.color, {
+    required this.layer,
+    required this.isBright,
+  }) : center = _middle(points);
+
+  final List<Point3> points;
+  final Point3 center;
+  final Point3 normal;
+  final Color color;
+  final int layer;
+  final bool isBright;
+
+  /// From the viewer, in the frame that is being drawn.
+  double distance = 0;
+
+  static Point3 _middle(List<Point3> points) {
+    var (x, y, z) = (0.0, 0.0, 0.0);
+    for (final point in points) {
+      x += point.$1;
+      y += point.$2;
+      z += point.$3;
+    }
+    return (x / points.length, y / points.length, z / points.length);
+  }
+}
 
 /// A small solid model, built from simple shapes.
 ///
@@ -29,13 +55,9 @@ class Mesh {
     Point3 normal,
     Color color, {
     bool isBright = false,
-  }) => _faces.add((
-    points: points,
-    normal: normal,
-    color: color,
-    layer: layer,
-    isBright: isBright,
-  ));
+  }) => _faces.add(
+    _Face(points, normal, color, layer: layer, isBright: isBright),
+  );
 
   /// A block with a convex [bottom] outline that may change into another [top]
   /// outline with as many corners.
@@ -199,10 +221,10 @@ class Mesh {
         (p.$1 * cos - p.$2 * sin, p.$1 * sin + p.$2 * cos, p.$3);
     for (var i = 0; i < _faces.length; i++) {
       final face = _faces[i];
-      _faces[i] = (
-        points: face.points.map(turned).toList(),
-        normal: turned(face.normal),
-        color: face.color,
+      _faces[i] = _Face(
+        face.points.map(turned).toList(),
+        turned(face.normal),
+        face.color,
         layer: face.layer,
         isBright: face.isBright,
       );
@@ -211,37 +233,78 @@ class Mesh {
 
   /// Draws the model with its origin at [foot]. One unit of it is [scale] on
   /// the board.
+  ///
+  /// All faces go to the canvas in one call, since this runs for every frame
+  /// while the board turns.
   void paint(SceneCanvas scene, Point3 foot, double scale) {
     final camera = scene.camera;
-    final visible = <({_Face face, List<Point3> points, double distance})>[];
+    // Where the viewer is, as seen from the model.
+    final eye = (
+      (camera.eye.$1 - foot.$1) / scale,
+      (camera.eye.$2 - foot.$2) / scale,
+      (camera.eye.$3 - foot.$3) / scale,
+    );
+
+    final visible = <_Face>[];
+    var corners = 0;
     for (final face in _faces) {
-      final points = [
-        for (final (x, y, z) in face.points)
-          (foot.$1 + x * scale, foot.$2 + y * scale, foot.$3 + z * scale),
-      ];
-      if (!camera.sees(points.first, face.normal)) continue;
-      var distance = 0.0;
-      for (final point in points) {
-        distance += camera.distanceTo(point);
+      final (nx, ny, nz) = face.normal;
+      final (px, py, pz) = face.points.first;
+      if (nx * (eye.$1 - px) + ny * (eye.$2 - py) + nz * (eye.$3 - pz) <= 0) {
+        continue;
       }
-      visible.add((
-        face: face,
-        points: points,
-        distance: distance / points.length,
+      final (x, y, z) = face.center;
+      face.distance = camera.distanceTo((
+        foot.$1 + x * scale,
+        foot.$2 + y * scale,
+        foot.$3 + z * scale,
       ));
+      visible.add(face);
+      corners += (face.points.length - 2) * 3;
     }
     visible.sort((a, b) {
-      final byLayer = a.face.layer.compareTo(b.face.layer);
+      final byLayer = a.layer.compareTo(b.layer);
       return byLayer != 0 ? byLayer : b.distance.compareTo(a.distance);
     });
 
-    for (final (:face, :points, distance: _) in visible) {
+    final positions = Float32List(corners * 2);
+    final colors = Int32List(corners);
+    var corner = 0;
+    for (final face in visible) {
       final light = camera.brightness(face.normal);
-      scene.polygon(
-        points,
+      final color = SceneCanvas.shade(
+        face.color,
         // Things that shine have no dark side.
-        SceneCanvas.shade(face.color, face.isBright ? 0.6 + light / 2 : light),
-      );
+        face.isBright ? 0.6 + light / 2 : light,
+      ).toARGB32();
+      void add(Offset at) {
+        positions[corner * 2] = at.dx;
+        positions[corner * 2 + 1] = at.dy;
+        colors[corner++] = color;
+      }
+
+      Offset project(Point3 point) => camera.project((
+        foot.$1 + point.$1 * scale,
+        foot.$2 + point.$2 * scale,
+        foot.$3 + point.$3 * scale,
+      ));
+      final first = project(face.points.first);
+      var previous = project(face.points[1]);
+      for (var i = 2; i < face.points.length; i++) {
+        final next = project(face.points[i]);
+        add(first);
+        add(previous);
+        add(next);
+        previous = next;
+      }
     }
+
+    final vertices = ui.Vertices.raw(
+      ui.VertexMode.triangles,
+      positions,
+      colors: colors,
+    );
+    scene.canvas.drawVertices(vertices, BlendMode.dst, Paint());
+    vertices.dispose();
   }
 }
