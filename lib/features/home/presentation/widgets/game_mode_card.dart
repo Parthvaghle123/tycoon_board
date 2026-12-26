@@ -14,7 +14,8 @@ class GameModeCard extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  /// The large 3D picture, scaled to fit.
+  final Widget icon;
   final String title;
   final String subtitle;
   final GameCardStyle style;
@@ -38,10 +39,8 @@ class GameModeCard extends StatelessWidget {
       children: [
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: FittedBox(
-              child: Icon3D(icon: icon, style: style),
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: FittedBox(child: icon),
           ),
         ),
         Container(

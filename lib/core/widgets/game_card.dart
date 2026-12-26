@@ -142,13 +142,18 @@ class _GameCardState extends State<GameCard> {
 
 /// A glyph with a gradient front and stacked copies below it as its side.
 class Icon3D extends StatelessWidget {
-  const Icon3D({super.key, required this.icon, required this.style});
+  const Icon3D({
+    super.key,
+    required this.icon,
+    required this.style,
+    this.size = 96,
+  });
 
-  static const _size = 96.0;
   static const _depth = 6;
 
   final IconData icon;
   final GameCardStyle style;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +165,7 @@ class Icon3D extends StatelessWidget {
           for (var i = _depth; i > 0; i--)
             Transform.translate(
               offset: Offset(0, i.toDouble()),
-              child: Icon(icon, size: _size, color: style.edge),
+              child: Icon(icon, size: size, color: style.edge),
             ),
           ShaderMask(
             shaderCallback: (bounds) => LinearGradient(
@@ -169,9 +174,36 @@ class Icon3D extends StatelessWidget {
               colors: style.icon,
               stops: const [0.25, 0.8],
             ).createShader(bounds),
-            child: Icon(icon, size: _size, color: Colors.white),
+            child: Icon(icon, size: size, color: Colors.white),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Three people side by side. The group icons of the Material font cut the
+/// outer two in half.
+class Group3D extends StatelessWidget {
+  const Group3D({super.key, required this.style});
+
+  final GameCardStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    // The glyph leaves a sixth of its size free on every side.
+    Widget person(double left, double top, double size) => Positioned(
+      left: left,
+      top: top,
+      child: Icon3D(icon: Icons.person_rounded, style: style, size: size),
+    );
+
+    return SizedBox(
+      width: 172,
+      height: 74,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [person(-12, 4, 72), person(112, 4, 72), person(38, -16, 96)],
       ),
     );
   }

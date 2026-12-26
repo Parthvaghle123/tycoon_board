@@ -94,7 +94,10 @@ class HomeDashboard extends ConsumerWidget {
       children: [
         row(
           GameModeCard(
-            icon: Icons.bolt_rounded,
+            icon: const Icon3D(
+              icon: Icons.bolt_rounded,
+              style: GameCardStyle.purple,
+            ),
             title: 'Quick Play',
             subtitle: 'Play Instantly',
             style: GameCardStyle.purple,
@@ -102,7 +105,7 @@ class HomeDashboard extends ConsumerWidget {
             onTap: onQuickPlay,
           ),
           GameModeCard(
-            icon: Icons.groups_rounded,
+            icon: const Group3D(style: GameCardStyle.blue),
             title: 'Multiplayer',
             subtitle: 'Play with Friends',
             style: GameCardStyle.blue,
@@ -113,7 +116,10 @@ class HomeDashboard extends ConsumerWidget {
         const SizedBox(height: _gap),
         row(
           GameModeCard(
-            icon: Icons.person_rounded,
+            icon: const Icon3D(
+              icon: Icons.person_rounded,
+              style: GameCardStyle.orange,
+            ),
             title: 'Profile',
             subtitle: 'View Your Stats',
             style: GameCardStyle.orange,
@@ -121,7 +127,10 @@ class HomeDashboard extends ConsumerWidget {
             onTap: onProfile,
           ),
           GameModeCard(
-            icon: Icons.settings_rounded,
+            icon: const Icon3D(
+              icon: Icons.settings_rounded,
+              style: GameCardStyle.green,
+            ),
             title: 'Settings',
             subtitle: 'Customize Game',
             style: GameCardStyle.green,
