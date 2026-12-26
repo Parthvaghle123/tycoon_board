@@ -2,14 +2,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
+import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/providers/auth_providers.dart';
 import '../features/home/presentation/pages/home_page.dart';
 import '../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../features/onboarding/presentation/providers/onboarding_providers.dart';
+import '../features/splash/presentation/pages/splash_page.dart';
 
 class TycoonBoardApp extends StatelessWidget {
-  const TycoonBoardApp({super.key});
+  const TycoonBoardApp({super.key, this.startUp});
+
+  /// What the app needs before its first page. The splash screen waits for it,
+  /// and no provider is read earlier.
+  final Future<void>? startUp;
 
   @override
   Widget build(BuildContext context) {
@@ -17,24 +23,55 @@ class TycoonBoardApp extends StatelessWidget {
       title: 'Tycoon Board',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
-      home: const _AppGate(),
+      home: _AppGate(startUp: startUp),
     );
   }
 }
 
-/// Picks the first screen: onboarding, then login, then home.
-class _AppGate extends ConsumerWidget {
-  const _AppGate();
+/// Picks the first screen: the splash screen, then onboarding, login or home.
+class _AppGate extends ConsumerStatefulWidget {
+  const _AppGate({this.startUp});
+
+  final Future<void>? startUp;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AppGate> createState() => _AppGateState();
+}
+
+class _AppGateState extends ConsumerState<_AppGate> {
+  bool _isSplashOver = false;
+  late bool _isStarted = widget.startUp == null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_isStarted) _waitForStart();
+  }
+
+  Future<void> _waitForStart() async {
+    await widget.startUp;
+    if (mounted) setState(() => _isStarted = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final splash = SplashPage(
+      onFinished: () => setState(() => _isSplashOver = true),
+    );
+    // Watched from the start, so that it loads during the splash screen.
+    final auth = _isStarted
+        ? ref.watch(authStateProvider)
+        : const AsyncLoading<AppUser?>();
+
     final Widget page;
-    if (!ref.watch(onboardingCompletedProvider)) {
+    if (!_isSplashOver || !_isStarted) {
+      page = splash;
+    } else if (!ref.watch(onboardingCompletedProvider)) {
       page = const OnboardingPage();
     } else {
-      page = switch (ref.watch(authStateProvider)) {
+      page = switch (auth) {
         AsyncValue(value: final user?) => HomePage(user: user),
-        AsyncValue(hasValue: false, hasError: false) => const Scaffold(),
+        AsyncValue(hasValue: false, hasError: false) => splash,
         _ => const LoginPage(),
       };
     }

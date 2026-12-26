@@ -6,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/brand_logo.dart';
 import '../../../../core/widgets/app_message.dart';
+import '../../../../core/widgets/game_title.dart';
 import '../../../../core/widgets/night_background.dart';
 import '../providers/auth_providers.dart';
 import '../widgets/google_logo.dart';
@@ -47,7 +47,10 @@ class LoginPage extends ConsumerWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const _Header(),
+                        SizedBox(
+                          height: math.min(124, constraints.maxHeight * 0.19),
+                          child: const FittedBox(child: GameTitle()),
+                        ),
                         _BoardArtwork(height: artworkHeight),
                         _SignInOptions(
                           onApplePressed: () => showAppMessage(
@@ -66,18 +69,6 @@ class LoginPage extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      const BrandLogo(width: 84),
-      Text('Tycoon Board', style: Theme.of(context).textTheme.displaySmall),
-    ],
-  );
 }
 
 /// The game board, which rises into place when the page opens.

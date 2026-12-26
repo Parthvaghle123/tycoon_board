@@ -3,26 +3,47 @@
     <dependencies>
         <deployment identifier="iOS"/>
         <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="12089"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
     </dependencies>
     <scenes>
         <!--View Controller-->
         <scene sceneID="EHf-IW-A2E">
             <objects>
                 <viewController id="01J-lp-oVM" sceneMemberID="viewController">
-                    <layoutGuides>
-                        <viewControllerLayoutGuide type="top" id="Ydg-fD-yQy"/>
-                        <viewControllerLayoutGuide type="bottom" id="xbc-2k-c8Z"/>
-                    </layoutGuides>
                     <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" image="LaunchImage" translatesAutoresizingMaskIntoConstraints="NO" id="YRO-k0-Ey4">
-                            </imageView>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchScene" translatesAutoresizingMaskIntoConstraints="NO" id="Scn-01-aaa"/>
+                            <view hidden="YES" userInteractionEnabled="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="Spc-04-aaa"/>
+                            <view hidden="YES" userInteractionEnabled="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="Spc-05-aaa"/>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchBoard" translatesAutoresizingMaskIntoConstraints="NO" id="Brd-03-aaa"/>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchTitle" translatesAutoresizingMaskIntoConstraints="NO" id="Ttl-02-aaa"/>
                         </subviews>
-                        <color key="backgroundColor" red="1" green="1" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <viewLayoutGuide key="safeArea" id="Saf-06-aaa"/>
+                        <color key="backgroundColor" red="0.23137254901960785" green="0.16470588235294117" blue="0.61960784313725492" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
-                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="1a2-6s-vTC"/>
-                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="4X2-HB-R7a"/>
+                            <constraint firstItem="Scn-01-aaa" firstAttribute="top" secondItem="Ze5-6b-2t3" secondAttribute="top" id="Lc10-aa-010"/>
+                            <constraint firstItem="Scn-01-aaa" firstAttribute="bottom" secondItem="Ze5-6b-2t3" secondAttribute="bottom" id="Lc11-aa-011"/>
+                            <constraint firstItem="Scn-01-aaa" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" id="Lc12-aa-012"/>
+                            <constraint firstItem="Scn-01-aaa" firstAttribute="trailing" secondItem="Ze5-6b-2t3" secondAttribute="trailing" id="Lc13-aa-013"/>
+                            <constraint firstItem="Spc-04-aaa" firstAttribute="top" secondItem="Saf-06-aaa" secondAttribute="top" id="Lc14-aa-014"/>
+                            <constraint firstItem="Spc-04-aaa" firstAttribute="height" secondItem="Ze5-6b-2t3" secondAttribute="height" multiplier="0.05" id="Lc15-aa-015"/>
+                            <constraint firstItem="Spc-04-aaa" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" id="Lc16-aa-016"/>
+                            <constraint firstItem="Spc-04-aaa" firstAttribute="width" constant="1" id="Lc17-aa-017"/>
+                            <constraint firstItem="Spc-05-aaa" firstAttribute="bottom" secondItem="Saf-06-aaa" secondAttribute="bottom" id="Lc18-aa-018"/>
+                            <constraint firstItem="Spc-05-aaa" firstAttribute="height" secondItem="Ze5-6b-2t3" secondAttribute="height" multiplier="0.05" id="Lc19-aa-019"/>
+                            <constraint firstItem="Spc-05-aaa" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" id="Lc20-aa-020"/>
+                            <constraint firstItem="Spc-05-aaa" firstAttribute="width" constant="1" id="Lc21-aa-021"/>
+                            <constraint firstItem="Ttl-02-aaa" firstAttribute="top" secondItem="Spc-04-aaa" secondAttribute="bottom" id="Lc22-aa-022"/>
+                            <constraint firstItem="Ttl-02-aaa" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="Lc23-aa-023"/>
+                            <constraint firstItem="Ttl-02-aaa" firstAttribute="width" secondItem="Ze5-6b-2t3" secondAttribute="width" constant="-32" priority="750" id="Lc24-aa-024"/>
+                            <constraint firstItem="Ttl-02-aaa" firstAttribute="width" relation="lessThanOrEqual" constant="520" id="Lc25-aa-025"/>
+                            <constraint firstItem="Ttl-02-aaa" firstAttribute="height" relation="lessThanOrEqual" secondItem="Ze5-6b-2t3" secondAttribute="height" multiplier="0.23" id="Lc26-aa-026"/>
+                            <constraint firstItem="Ttl-02-aaa" firstAttribute="height" secondItem="Ttl-02-aaa" secondAttribute="width" multiplier="0.46" priority="700" id="Lc27-aa-027"/>
+                            <constraint firstItem="Brd-03-aaa" firstAttribute="leading" secondItem="Ttl-02-aaa" secondAttribute="leading" id="Lc28-aa-028"/>
+                            <constraint firstItem="Brd-03-aaa" firstAttribute="trailing" secondItem="Ttl-02-aaa" secondAttribute="trailing" id="Lc29-aa-029"/>
+                            <constraint firstItem="Brd-03-aaa" firstAttribute="top" secondItem="Ttl-02-aaa" secondAttribute="bottom" constant="8" id="Lc30-aa-030"/>
+                            <constraint firstItem="Brd-03-aaa" firstAttribute="bottom" secondItem="Spc-05-aaa" secondAttribute="top" constant="-100" id="Lc31-aa-031"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -32,6 +53,8 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchImage" width="168" height="185"/>
+        <image name="LaunchScene" width="390" height="867"/>
+        <image name="LaunchTitle" width="260" height="120"/>
+        <image name="LaunchBoard" width="347" height="289"/>
     </resources>
 </document>

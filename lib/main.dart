@@ -5,19 +5,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app/app.dart';
 import 'core/firebase/firebase_initializer.dart';
 import 'core/storage/shared_preferences_provider.dart';
+import 'features/splash/presentation/pages/splash_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeFirebase();
 
-  final preferences = await SharedPreferencesWithCache.create(
-    cacheOptions: const SharedPreferencesWithCacheOptions(),
-  );
+  // Loads behind the splash screen, so that it shows right away.
+  late final SharedPreferencesWithCache preferences;
+  Future<void> start() async {
+    final (_, loaded) = await (
+      initializeFirebase(),
+      SharedPreferencesWithCache.create(
+        cacheOptions: const SharedPreferencesWithCacheOptions(),
+      ),
+    ).wait;
+    preferences = loaded;
+  }
+
+  final startUp = start();
+  await SplashPage.precache();
 
   runApp(
     ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
-      child: const TycoonBoardApp(),
+      overrides: [sharedPreferencesProvider.overrideWith((_) => preferences)],
+      child: TycoonBoardApp(startUp: startUp),
     ),
   );
 }
