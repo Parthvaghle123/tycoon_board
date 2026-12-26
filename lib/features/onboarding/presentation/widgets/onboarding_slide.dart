@@ -1,12 +1,12 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/widgets/brand_logo.dart';
+import '../../../../core/widgets/ribbon_panel.dart';
 import '../../domain/onboarding_item.dart';
 import 'onboarding_background.dart';
 import 'onboarding_controls.dart';
+import 'onboarding_features.dart';
 
+/// Picture on top, and a gold-framed panel with the text below it.
 class OnboardingSlide extends StatelessWidget {
   const OnboardingSlide({super.key, required this.item});
 
@@ -14,125 +14,91 @@ class OnboardingSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isWelcome = item.type == OnboardingType.welcome;
-
     return OnboardingBackground(
       type: item.type,
       child: SafeArea(
-        minimum: const EdgeInsets.only(top: 24),
+        minimum: const EdgeInsets.only(top: 16),
         child: Padding(
           padding: const EdgeInsets.only(bottom: OnboardingControls.height),
           child: LayoutBuilder(
-            builder: (context, constraints) {
-              final artwork = _Artwork(
-                item: item,
-                height: math.min(
-                  constraints.maxHeight * 0.58,
-                  constraints.maxWidth * 0.95,
+            // Scrolls only when the content cannot fit, e.g. in landscape or
+            // with a large system font.
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight,
+                  minWidth: constraints.maxWidth,
                 ),
-              );
-              final text = _SlideText(item: item);
-
-              // Scrolls only when the content cannot fit, e.g. in landscape
-              // or with a large system font.
-              return SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight,
-                    minWidth: constraints.maxWidth,
-                  ),
+                child: IntrinsicHeight(
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: isWelcome
-                        ? [
-                            Column(
-                              children: [
-                                const BrandLogo(width: 108),
-                                const SizedBox(height: 4),
-                                text,
-                              ],
-                            ),
-                            artwork,
-                          ]
-                        : [artwork, text],
+                    children: [
+                      Expanded(child: _Artwork(item: item)),
+                      _buildPanel(context),
+                    ],
                   ),
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _buildPanel(BuildContext context) => Container(
+    constraints: const BoxConstraints(maxWidth: 480),
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: RibbonPanel(
+      title: item.title,
+      child: Column(
+        children: [
+          Text(
+            item.description,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(height: 1.3, color: Colors.white),
+          ),
+          const SizedBox(height: 14),
+          OnboardingFeatures(type: item.type),
+        ],
+      ),
+    ),
+  );
 }
 
-class _SlideText extends StatelessWidget {
-  const _SlideText({required this.item});
+/// Fills the space above the panel.
+class _Artwork extends StatelessWidget {
+  const _Artwork({required this.item});
 
   final OnboardingItem item;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final isWelcome = item.type == OnboardingType.welcome;
+    // The characters are cut off at the waist, so they stand behind the panel.
+    final isBehindPanel = item.type == OnboardingType.multiplayer;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 130),
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Text(
-            item.title,
-            textAlign: TextAlign.center,
-            style: isWelcome
-                ? textTheme.displaySmall
-                : textTheme.headlineMedium,
-          ),
-          SizedBox(height: isWelcome ? 4 : 12),
-          Text(
-            item.description,
-            textAlign: TextAlign.center,
-            style: textTheme.bodyLarge,
+          Positioned(
+            left: 12,
+            right: 12,
+            top: 6,
+            bottom: isBehindPanel ? -RibbonPanel.overhang - 12 : 6,
+            child: Image.asset(
+              item.image,
+              alignment: isBehindPanel
+                  ? Alignment.bottomCenter
+                  : Alignment.center,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true,
+            ),
           ),
         ],
       ),
     );
-  }
-}
-
-class _Artwork extends StatelessWidget {
-  const _Artwork({required this.item, required this.height});
-
-  final OnboardingItem item;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final image = Image.asset(
-      item.image,
-      height: height,
-      width: double.infinity,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.medium,
-      excludeFromSemantics: true,
-    );
-
-    return switch (item.type) {
-      OnboardingType.welcome => image,
-      // The characters are cut off at the waist, so fade them into the page.
-      OnboardingType.multiplayer => ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white, Colors.white, Colors.transparent],
-          stops: [0, 0.72, 0.98],
-        ).createShader(bounds),
-        child: image,
-      ),
-      OnboardingType.ai => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: image,
-      ),
-    };
   }
 }

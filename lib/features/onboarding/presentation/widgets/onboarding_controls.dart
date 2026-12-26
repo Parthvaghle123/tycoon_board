@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/primary_button.dart';
 
-/// Page dots and the primary button. On the last page the dots move above the
-/// button, which widens from "Next" into "Get Started".
+/// Page dots above the button that leads to the next page or into the app.
 class OnboardingControls extends StatelessWidget {
   const OnboardingControls({
     super.key,
@@ -15,10 +14,7 @@ class OnboardingControls extends StatelessWidget {
   });
 
   /// Space slides must keep free at the bottom, excluding the safe area.
-  static const height = 128.0;
-
-  static const _duration = Duration(milliseconds: 300);
-  static const _curve = Curves.easeInOut;
+  static const height = 120.0;
 
   final int pageCount;
   final int currentPage;
@@ -33,40 +29,17 @@ class OnboardingControls extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 480),
       child: Container(
         height: height,
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-        child: Stack(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            AnimatedAlign(
-              duration: _duration,
-              curve: _curve,
-              alignment: isLast
-                  ? Alignment.topCenter
-                  : const Alignment(-0.7, 1),
-              child: AnimatedContainer(
-                duration: _duration,
-                curve: _curve,
-                height: isLast
-                    ? 20
-                    : PrimaryButton.faceHeight + PrimaryButton.depth,
-                // Centre the dots on the button's face, not its 3D edge.
-                padding: EdgeInsets.only(
-                  bottom: isLast ? 0 : PrimaryButton.depth,
-                ),
-                child: _PageDots(count: pageCount, current: currentPage),
-              ),
-            ),
-            AnimatedAlign(
-              duration: _duration,
-              curve: _curve,
-              alignment: isLast
-                  ? Alignment.bottomCenter
-                  : Alignment.bottomRight,
-              child: PrimaryButton(
-                width: isLast ? 240 : 140,
-                label: isLast ? 'Get Started' : 'Next',
-                icon: isLast ? null : Icons.arrow_forward_rounded,
-                onPressed: isLast ? onGetStarted : onNext,
-              ),
+            _PageDots(count: pageCount, current: currentPage),
+            PrimaryButton(
+              label: isLast ? 'Get Started' : 'Next',
+              icon: isLast
+                  ? Icons.play_arrow_rounded
+                  : Icons.arrow_forward_rounded,
+              onPressed: isLast ? onGetStarted : onNext,
             ),
           ],
         ),
@@ -90,13 +63,17 @@ class _PageDots extends StatelessWidget {
         children: [
           for (var i = 0; i < count; i++)
             AnimatedContainer(
-              duration: OnboardingControls._duration,
-              width: 10,
-              height: 10,
-              margin: const EdgeInsets.symmetric(horizontal: 7),
+              duration: const Duration(milliseconds: 300),
+              width: i == current ? 30 : 12,
+              height: 12,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: i == current ? Colors.white : AppColors.dotInactive,
+                borderRadius: BorderRadius.circular(6),
+                color: i == current ? AppColors.gold : AppColors.dotInactive,
+                border: Border.all(
+                  color: i == current ? Colors.white : Colors.white38,
+                  width: 1.5,
+                ),
               ),
             ),
         ],

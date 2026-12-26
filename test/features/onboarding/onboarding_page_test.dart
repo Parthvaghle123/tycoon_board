@@ -19,7 +19,7 @@ void main() {
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Play Together\nIn Multiplayer'), findsOneWidget);
+    expect(find.text('Play Together'), findsOneWidget);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();

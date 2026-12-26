@@ -16,19 +16,19 @@ class OnboardingRepositoryImpl implements OnboardingRepository {
     OnboardingItem(
       type: OnboardingType.welcome,
       title: 'Tycoon Board',
-      description: 'Buy Properties • Build • Trade • Win',
+      description: 'Build your city empire and\nbecome the richest player.',
       image: AppAssets.onboardingBoard,
     ),
     OnboardingItem(
       type: OnboardingType.multiplayer,
-      title: 'Play Together\nIn Multiplayer',
+      title: 'Play Together',
       description: 'Challenge your friends or\nplay with players worldwide.',
       image: AppAssets.onboardingMultiplayer,
     ),
     OnboardingItem(
       type: OnboardingType.ai,
       title: 'Play with AI',
-      description: 'Practice, learn strategies,\nand enjoy anytime, offline.',
+      description: 'Practice, learn strategies,\nand enjoy anytime, online.',
       image: AppAssets.onboardingAi,
     ),
   ];
