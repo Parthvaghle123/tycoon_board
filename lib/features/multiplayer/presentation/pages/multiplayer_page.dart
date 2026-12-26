@@ -4,6 +4,7 @@ import '../../../../core/widgets/game_card.dart';
 import '../../../auth/domain/app_user.dart';
 import '../../../quick_play/presentation/widgets/pawns_illustration.dart';
 import '../widgets/code_boxes.dart';
+import '../widgets/how_it_works.dart';
 import '../widgets/join_room_dialog.dart';
 import '../widgets/multiplayer_scaffold.dart';
 import '../widgets/room_card.dart';
@@ -39,27 +40,27 @@ class MultiplayerPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MultiplayerScaffold(
     title: 'Multiplayer',
-    subtitle: 'Play with friends on their own phones',
+    subtitle: 'Play online with friends',
     child: LayoutBuilder(
       builder: (context, constraints) {
-        const padding = EdgeInsets.fromLTRB(16, 8, 16, 20);
-        final height = ((constraints.maxHeight - padding.vertical - _gap) / 2)
-            .clamp(170.0, 300.0);
+        final height = (constraints.maxHeight * 0.2).clamp(116.0, 150.0);
 
-        return Center(
-          child: SingleChildScrollView(
-            padding: padding,
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - 32),
             child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 RoomCard(
                   picture: const SizedBox(
-                    width: 210,
-                    height: 112,
+                    width: 120,
+                    height: 100,
                     child: PawnsIllustration(count: 4),
                   ),
                   title: 'Create Room',
-                  subtitle: 'Choose the game and invite friends',
-                  style: GameCardStyle.gold,
+                  subtitle: 'Choose the game\nand invite friends',
+                  style: GameCardStyle.purple,
                   height: height,
                   onTap: () => _createRoom(context),
                 ),
@@ -70,22 +71,24 @@ class MultiplayerPage extends StatelessWidget {
                       Icon3D(
                         icon: Icons.vpn_key_rounded,
                         style: GameCardStyle.blue,
-                        size: 84,
+                        size: 120,
                       ),
                       ExcludeSemantics(
                         child: SizedBox(
-                          width: 250,
+                          width: 220,
                           child: CodeBoxes(code: '123456'),
                         ),
                       ),
                     ],
                   ),
                   title: 'Join Room',
-                  subtitle: "Enter your friend's 6-digit code",
+                  subtitle: "Enter your friend's\n6-digit code",
                   style: GameCardStyle.blue,
                   height: height,
                   onTap: () => _joinRoom(context),
                 ),
+                const SizedBox(height: 32),
+                const HowItWorks(),
               ],
             ),
           ),
