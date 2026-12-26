@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/game_back_button.dart';
 import '../../../../core/widgets/night_background.dart';
 import '../../../game/domain/game_setup.dart';
 import '../../../game/presentation/pages/game_page.dart';
@@ -147,18 +148,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Row(
         children: [
-          Material(
-            color: AppColors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppColors.divider),
-            ),
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-            ),
-          ),
+          GameBackButton(onPressed: () => Navigator.of(context).pop()),
           Expanded(
             child: Column(
               children: [
@@ -178,7 +168,7 @@ class _Header extends StatelessWidget {
             ),
           ),
           // Balances the back button so the title stays centred.
-          const SizedBox(width: 48),
+          const SizedBox(width: GameBackButton.size),
         ],
       ),
     );

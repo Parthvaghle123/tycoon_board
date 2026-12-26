@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/game_back_button.dart';
+import '../../../../core/widgets/primary_button.dart';
+import '../../../../core/widgets/raised_frame.dart';
 import '../../domain/game_state.dart';
 
 /// Leave button with the round counter and the net worth goal.
@@ -17,26 +20,15 @@ class GameHeader extends StatelessWidget {
     final goal = game.setup.netWorthGoal;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 5),
       child: Row(
         children: [
-          Material(
-            color: AppColors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppColors.divider),
-            ),
-            child: IconButton(
-              tooltip: 'Leave game',
-              onPressed: onLeave,
-              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-            ),
-          ),
+          GameBackButton(tooltip: 'Leave game', onPressed: onLeave),
           const SizedBox(width: 10),
           Expanded(
             child: _InfoPill(
               icon: Icons.flag_rounded,
-              colors: const [Color(0xFF63B4FF), Color(0xFF1F5FD0)],
+              colors: const [Color(0xFFFF8A6B), Color(0xFFD9303B)],
               label: 'Round',
               value: '${game.round} / ${rounds ?? '∞'}',
             ),
@@ -72,54 +64,70 @@ class _InfoPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.divider),
+    final shadows = [
+      Shadow(
+        color: PrimaryButtonStyle.blue.outline,
+        offset: const Offset(0, 1.5),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: colors,
-              ),
-            ),
-            child: Icon(icon, color: Colors.white, size: 23),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: textTheme.bodySmall?.copyWith(
-                      height: 1.1,
-                      color: AppColors.textSecondary,
-                    ),
+    ];
+
+    // As high as the back button beside it.
+    return SizedBox(
+      height: GameBackButton.size + GameBackButton.depth,
+      child: RaisedFrame(
+        radius: GameBackButton.radius,
+        rimWidth: GameBackButton.rimWidth,
+        edge: GameBackButton.edge,
+        shadow: GameBackButton.shadow,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: colors,
                   ),
-                  Text(
-                    value,
-                    style: textTheme.titleMedium?.copyWith(height: 1.15),
-                  ),
-                ],
+                ),
+                child: Icon(icon, color: Colors.white, size: 20),
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: textTheme.bodySmall?.copyWith(
+                          height: 1.1,
+                          color: AppColors.textPrimary,
+                          shadows: shadows,
+                        ),
+                      ),
+                      Text(
+                        value,
+                        style: textTheme.titleMedium?.copyWith(
+                          height: 1.15,
+                          color: AppColors.textPrimary,
+                          shadows: shadows,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

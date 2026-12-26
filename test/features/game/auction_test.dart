@@ -67,100 +67,47 @@ const people = [
 ];
 
 void main() {
-  Future<void> tap(WidgetTester tester, String text, [int wait = 300]) async {
-    await tester.ensureVisible(inAuction(text));
+  Finder slot(int player) => find.byKey(ValueKey('add-item-$player'));
+  Finder inList(String text) => find.descendant(
+    of: find.byType(AddItemDialog),
+    matching: find.text(text),
+  );
+  Future<void> tapOn(
+    WidgetTester tester,
+    Finder finder, [
+    int wait = 300,
+  ]) async {
+    await tester.ensureVisible(finder);
     await tester.pump();
-    await tester.tap(inAuction(text));
+    await tester.tap(finder);
     await passTime(tester, wait);
   }
 
-  /// Adds a box through the "Add Item" list of a player.
+  /// Adds a box of [player] through their list.
   Future<void> add(WidgetTester tester, int player, String box) async {
-    final slot = find.byKey(ValueKey('add-item-$player'));
-    await tester.ensureVisible(slot);
-    await tester.pump();
-    await tester.tap(slot);
-    await passTime(tester, 300);
-    Finder inList(String text) => find.descendant(
-      of: find.byType(AddItemDialog),
-      matching: find.text(text),
-    );
-    await tester.ensureVisible(inList(box));
-    await tester.pump();
-    await tester.tap(inList(box));
-    await passTime(tester, 300);
+    await tapOn(tester, slot(player));
+    await tapOn(tester, inList(box));
+    await tapOn(tester, inList('Add'));
     expect(find.byType(AddItemDialog), findsNothing);
     expect(inAuction(box), findsOneWidget);
-    // One box each, so there is no place for a second one.
-    expect(slot, findsNothing);
   }
 
-  test('a second box takes the place of the first', () {
-    final game = GameState(
-      setup: (mode: QuickPlayMode.threePlayers, rounds: 20, netWorthGoal: 7000),
-      players: people,
-      auction: const Auction(),
-    ).toggleOffer(1).toggleOffer(2).toggleOffer(22);
-    expect(game.auction!.offered, {2, 22});
-  });
-
-  testWidgets('the list has the boxes of one player only', (tester) async {
-    await openAuction(tester, people);
-    expect(inAuction('Add Item'), findsNWidgets(3));
-    await tester.tap(find.byKey(const ValueKey('add-item-0')));
-    await passTime(tester, 300);
-    final items = find.descendant(
-      of: find.byType(AddItemDialog),
-      matching: find.byType(AuctionItem),
-    );
-    expect(items, findsNWidgets(2));
-    // Paris, bought for $350 and upgraded for $295.
-    expect(find.text(r'$645'), findsOneWidget);
-  });
-
-  testWidgets('the list says so when there is nothing to add', (tester) async {
-    await openAuction(tester, const [
-      GamePlayer(name: 'Player 1', position: 20),
-      GamePlayer(name: 'Player 2'),
-    ], mode: QuickPlayMode.twoPlayers);
-    await tester.tap(find.byKey(const ValueKey('add-item-1')));
-    await passTime(tester, 300);
-    expect(find.textContaining('Nothing to add yet'), findsOneWidget);
-  });
-
-  testWidgets('an open list closes with the auction', (tester) async {
-    final game = await openAuction(tester, people);
-    await tester.tap(find.byKey(const ValueKey('add-item-0')));
-    for (var i = 0; i < 60; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    await passTime(tester, 2000);
-    expect(find.byType(AddItemDialog), findsNothing);
-    expect(find.byType(AuctionDialog), findsNothing);
-    expect(game().currentIndex, 1);
-  });
-
-  testWidgets('shows all players and swaps their boxes', (tester) async {
+  testWidgets('players add their boxes in turn, then the host trades', (
+    tester,
+  ) async {
     final game = await openAuction(tester, people);
     for (final name in ['Player 1', 'Player 2', 'Player 3']) {
       expect(inAuction(name), findsOneWidget);
     }
-    expect(inAuction('Accept'), findsNothing);
-
     await add(tester, 0, 'Paris');
+    expect(inAuction('Player 2: Offer your box'), findsOneWidget);
+    expect(inAuction('Trade'), findsNothing);
+    await add(tester, 1, 'Delhi');
     await add(tester, 2, 'New York');
-    await tap(tester, 'Accept');
-    expect(inAuction('Trade'), findsOneWidget);
 
-    // A tap on the added box takes it back. The offer has then changed, so it
-    // has to be accepted again.
-    await tap(tester, 'Paris');
-    expect(inAuction('Paris'), findsNothing);
-    expect(inAuction('Trade'), findsNothing);
-    await add(tester, 0, 'Paris');
-    expect(inAuction('Trade'), findsNothing);
-    await tap(tester, 'Accept');
-    await tap(tester, 'Trade', 500);
+    expect(inAuction('Player 1: Choose a trade'), findsOneWidget);
+    expect(inAuction('Trade'), findsNWidgets(2));
+    await tapOn(tester, inAuction('Trade').last, 500);
 
     expect(find.byType(AuctionDialog), findsNothing);
     expect(find.text('Traded with Player 3'), findsOneWidget);
@@ -173,16 +120,90 @@ void main() {
     expect(game().canRoll, isTrue);
   });
 
+  testWidgets('nobody can add a box for another player', (tester) async {
+    final game = await openAuction(tester, people);
+    // Only player 1 can act now.
+    expect(inAuction('Add Item'), findsOneWidget);
+    for (final other in [1, 2]) {
+      await tapOn(tester, slot(other));
+      expect(find.byType(AddItemDialog), findsNothing);
+    }
+    // Their list has only their own boxes.
+    await tapOn(tester, slot(0));
+    expect(
+      find.descendant(
+        of: find.byType(AddItemDialog),
+        matching: find.byType(BoxDeed),
+      ),
+      findsNWidgets(2),
+    );
+    // Paris, bought for $350 and upgraded for $295.
+    expect(inList(r'$645'), findsOneWidget);
+    expect(inList('Delhi'), findsNothing);
+
+    // The rules refuse it as well.
+    final state = game();
+    expect(state.offerItem(2).auction!.offers, isEmpty);
+    expect(state.offerItem(1).auction!.offers, {0: 1});
+    expect(state.offerItem(1).offerItem(22).auction!.offers, {0: 1});
+  });
+
+  testWidgets('nothing is added before a box is chosen', (tester) async {
+    final game = await openAuction(tester, people);
+    await tapOn(tester, slot(0));
+    await tapOn(tester, inList('Add'));
+    expect(find.byType(AddItemDialog), findsOneWidget);
+    await tapOn(tester, inList('Close'));
+    expect(find.byType(AddItemDialog), findsNothing);
+    expect(game().auction!.offers, isEmpty);
+    expect(game().auction!.activeIndex, 0);
+  });
+
+  testWidgets('the auction is hidden while a list is open', (tester) async {
+    await openAuction(tester, people);
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find
+              .ancestor(
+                of: inAuction('Auction').first,
+                matching: find.descendant(
+                  of: find.byType(AuctionDialog),
+                  matching: find.byType(FadeTransition),
+                ),
+              )
+              .last,
+        )
+        .opacity
+        .value;
+
+    expect(opacity(), 1);
+    await tapOn(tester, slot(0));
+    expect(opacity(), 0);
+    await tapOn(tester, inList('Close'));
+    expect(opacity(), 1);
+
+    // A tap beside the list closes it too.
+    await tapOn(tester, slot(0));
+    expect(opacity(), 0);
+    await tester.tapAt(const Offset(5, 5));
+    await passTime(tester, 300);
+    expect(find.byType(AddItemDialog), findsNothing);
+    expect(opacity(), 1);
+
+    await add(tester, 0, 'Paris');
+    expect(opacity(), 1);
+  });
+
   testWidgets('another player only cancels for themselves', (tester) async {
     final game = await openAuction(tester, people);
-    expect(inAuction('Cancel'), findsNWidgets(2));
-    await tester.tap(inAuction('Cancel').first);
-    await passTime(tester, 300);
+    await add(tester, 0, 'Rio');
+    await tapOn(tester, inAuction('Cancel'));
     expect(inAuction('Cancelled'), findsOneWidget);
     expect(game().phase, TurnPhase.auction);
+    expect(game().auction!.activeIndex, 2);
 
     // Nobody is left to trade with.
-    await tap(tester, 'Cancel', 500);
+    await tapOn(tester, inAuction('Cancel'), 500);
     expect(find.byType(AuctionDialog), findsNothing);
     await passTime(tester, 1500);
     expect(game().currentIndex, 1);
@@ -190,8 +211,7 @@ void main() {
 
   testWidgets('the player on AUCTION cancels for everyone', (tester) async {
     final game = await openAuction(tester, people);
-    await add(tester, 0, 'Paris');
-    await tap(tester, 'Cancel Auction', 500);
+    await tapOn(tester, inAuction('Cancel Auction'), 500);
     expect(find.byType(AuctionDialog), findsNothing);
     expect(find.text('Auction cancelled'), findsOneWidget);
     expect(game().players[0].cities, people[0].cities);
@@ -199,55 +219,111 @@ void main() {
     expect(game().currentIndex, 1);
   });
 
-  testWidgets('closes when the time runs out', (tester) async {
-    final game = await openAuction(tester, people);
-    expect(game().secondsLeft, greaterThan(57));
-    for (var i = 0; i < 60; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    await passTime(tester, 2000);
-    expect(find.byType(AuctionDialog), findsNothing);
+  testWidgets('players without boxes are passed over', (tester) async {
+    final game = await openAuction(tester, const [
+      GamePlayer(name: 'Player 1', position: 20),
+      GamePlayer(name: 'Player 2'),
+    ], mode: QuickPlayMode.twoPlayers);
+    expect(inAuction('No boxes'), findsOneWidget);
+    await tapOn(tester, slot(0));
+    expect(find.textContaining('Nothing to add yet'), findsOneWidget);
+    await tapOn(tester, inList('Close'));
+    await tapOn(tester, inAuction('Cancel Auction'), 2000);
     expect(game().currentIndex, 1);
-    expect(game().canRoll, isTrue);
   });
 
-  testWidgets('the robot agrees unless it loses value', (tester) async {
-    final game = await openAuction(tester, const [
-      GamePlayer(name: 'You', position: 20, cities: {1: 0, 22: 0}),
-      GamePlayer(name: 'Robot', isAi: true, cities: {5: 0}),
-    ], mode: QuickPlayMode.ai);
-    await add(tester, 1, 'Cairo');
-    await add(tester, 0, 'Rio');
-    expect(
-      inAuction(r'The robot wants a box worth $150 or more'),
-      findsOneWidget,
-    );
-    expect(inAuction('Trade'), findsNothing);
-    await tap(tester, 'Rio');
-    await add(tester, 0, 'Paris');
-    await tap(tester, 'Trade');
-    expect(game().players[0].cities, {1: 0, 5: 0});
-    expect(game().players[1].cities, {22: 0});
-    // Abandons the robot's turn.
-    await tester.pumpWidget(const SizedBox());
+  group('when the time runs out', () {
+    Future<void> passMinute(WidgetTester tester) async {
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await passTime(tester, 500);
+    }
+
+    testWidgets('the host ends the auction', (tester) async {
+      final game = await openAuction(tester, people);
+      await tapOn(tester, slot(0));
+      await passMinute(tester);
+      await passTime(tester, 1500);
+      expect(find.byType(AddItemDialog), findsNothing);
+      expect(find.byType(AuctionDialog), findsNothing);
+      expect(game().currentIndex, 1);
+      expect(game().canRoll, isTrue);
+    });
+
+    testWidgets('another player is out, and the next one is up', (
+      tester,
+    ) async {
+      final game = await openAuction(tester, people);
+      await add(tester, 0, 'Rio');
+      await tapOn(tester, slot(1));
+      expect(find.byType(AddItemDialog), findsOneWidget);
+      await passMinute(tester);
+      // Their list does not stay open for the next player.
+      expect(find.byType(AddItemDialog), findsNothing);
+      expect(find.byType(AuctionDialog), findsOneWidget);
+      expect(inAuction('Add Item').hitTestable(), findsOneWidget);
+      expect(game().auction!.activeIndex, 2);
+      expect(game().secondsLeft, greaterThan(55));
+    });
   });
 
-  testWidgets("the person can trade or cancel in the robot's auction", (
-    tester,
-  ) async {
-    final game = await openAuction(tester, const [
-      GamePlayer(name: 'You', cities: {22: 0}),
-      GamePlayer(name: 'Robot', isAi: true, position: 20, cities: {5: 0}),
-    ], mode: QuickPlayMode.ai);
-    // You land on Rio; the robot goes next.
-    await tester.tap(find.text('Pass'));
-    await passTime(tester, 4500);
-    expect(find.byType(AuctionDialog), findsOneWidget);
-    expect(inAuction('Cancel Auction'), findsNothing);
-    await tap(tester, 'Cancel', 2000);
-    expect(find.byType(AuctionDialog), findsNothing);
-    expect(game().currentIndex, 0);
-    expect(game().canRoll, isTrue);
+  group('the robot', () {
+    testWidgets('chooses its own box, worth no more than yours', (
+      tester,
+    ) async {
+      final game = await openAuction(tester, const [
+        GamePlayer(name: 'You', position: 20, cities: {22: 0}),
+        GamePlayer(name: 'Robot', isAi: true, cities: {1: 0, 5: 0, 27: 0}),
+      ], mode: QuickPlayMode.ai);
+      await add(tester, 0, 'Paris');
+      expect(inAuction('Add Item'), findsNothing);
+      await passTime(tester, 1500);
+      expect(inAuction('Cairo'), findsOneWidget);
+      await tapOn(tester, inAuction('Trade'));
+      expect(game().players[0].cities, {5: 0});
+      expect(game().players[1].cities, {1: 0, 27: 0, 22: 0});
+      // Abandons the robot's turn.
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('cancels when all its boxes are worth more', (tester) async {
+      await openAuction(tester, const [
+        GamePlayer(name: 'You', position: 20, cities: {1: 0}),
+        GamePlayer(name: 'Robot', isAi: true, cities: {27: 0}),
+      ], mode: QuickPlayMode.ai);
+      await add(tester, 0, 'Rio');
+      await passTime(tester, 1500);
+      expect(inAuction('Cancelled'), findsOneWidget);
+      expect(inAuction('No trade this time'), findsOneWidget);
+      await tapOn(tester, inAuction('Cancel Auction'), 500);
+      expect(find.byType(AuctionDialog), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    for (final (box, city, isTraded) in [
+      ('Paris', 22, true),
+      ('Rio', 1, false),
+    ]) {
+      testWidgets('as the host it ${isTraded ? 'takes' : 'refuses'} $box', (
+        tester,
+      ) async {
+        final game = await openAuction(tester, const [
+          GamePlayer(name: 'You', cities: {1: 0, 22: 0}),
+          GamePlayer(name: 'Robot', isAi: true, position: 20, cities: {5: 0}),
+        ], mode: QuickPlayMode.ai);
+        // You land on your own Rio; the robot goes next.
+        await passTime(tester, 5000);
+        expect(inAuction('Cairo'), findsOneWidget);
+        await add(tester, 0, box);
+        await passTime(tester, 1700);
+        expect(find.byType(AuctionDialog), findsNothing);
+        expect(game().ownerOf(city), isTraded ? 1 : 0);
+        expect(game().ownerOf(5), isTraded ? 0 : 1);
+        await passTime(tester, 1500);
+        expect(game().canRoll, isTrue);
+      });
+    }
   });
 
   testWidgets('fits a small screen with large text', (tester) async {
@@ -265,7 +341,7 @@ void main() {
     ], mode: QuickPlayMode.fourPlayers);
     await add(tester, 0, 'Electricity');
     await add(tester, 1, 'New York');
-    await tap(tester, 'Accept');
-    expect(inAuction('Trade'), findsOneWidget);
+    await add(tester, 3, 'Bangkok');
+    expect(inAuction('Trade'), findsNWidgets(2));
   });
 }

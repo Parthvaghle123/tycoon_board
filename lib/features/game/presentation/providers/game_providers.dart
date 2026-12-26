@@ -79,34 +79,57 @@ class GameController extends Notifier<GameState> {
     if (state.canRoll) state = state.upgradeCity(tileIndex);
   }
 
-  /// Offers one of the players' cities in the auction, or takes it back.
-  void toggleOffer(int tileIndex) {
-    if (_isAuction) state = state.toggleOffer(tileIndex);
+  /// Puts up a city of the player whose turn it is in the auction.
+  void offerItem(int tileIndex) {
+    if (!_isPersonInAuction) return;
+    state = state.offerItem(tileIndex);
+    unawaited(_playAuctionAsAi());
   }
 
-  /// Agrees, as the player at [partner], to swap with the current player.
-  void acceptTrade(int partner) {
-    if (_isAuction) state = state.acceptTrade(partner);
-  }
-
-  /// Makes the agreed swap, which ends the auction.
+  /// Swaps with the player at [partner], which ends the auction.
   void tradeWith(int partner) {
-    if (!_isAuction || state.tradeStepWith(partner) != TradeStep.confirm) {
-      return;
-    }
+    if (!_isPersonInAuction || !state.canTradeWith(partner)) return;
     state = state.tradeWith(partner);
     decide(accept: true);
   }
 
-  /// Cancels the auction for one player, or for all when it is the current
-  /// player's.
-  void leaveAuction(int playerIndex) {
-    if (!_isAuction) return;
-    state = state.leaveAuction(playerIndex);
-    if (state.isAuctionOver) decide(accept: false);
+  /// Cancels the auction for the player whose turn it is in it, or for all
+  /// when that is the host.
+  void leaveAuction() {
+    if (_isPersonInAuction) _leaveAuction();
   }
 
-  bool get _isAuction => state.phase == TurnPhase.auction && _decision != null;
+  void _leaveAuction() {
+    state = state.leaveAuction();
+    if (state.isAuctionOver) {
+      decide(accept: false);
+    } else {
+      unawaited(_playAuctionAsAi());
+    }
+  }
+
+  bool get _isInAuction =>
+      state.phase == TurnPhase.auction && _decision != null;
+
+  bool get _isPersonInAuction => _isInAuction && !state.auctionPlayer.isAi;
+
+  /// The robot chooses for itself when its turn in the auction comes.
+  Future<void> _playAuctionAsAi() async {
+    if (!_isInAuction || !state.auctionPlayer.isAi) return;
+    await _wait(1200);
+    if (!_isInAuction || !state.auctionPlayer.isAi) return;
+
+    if (state.isHostChoosing) {
+      final partner = state.robotPartner;
+      state = partner == null ? state.leaveAuction() : state.tradeWith(partner);
+      decide(accept: partner != null);
+    } else if (state.robotItem case final item?) {
+      state = state.offerItem(item);
+    } else {
+      // The host then sees that there is no trade, and closes the auction.
+      state = state.leaveAuction();
+    }
+  }
 
   /// Counts down the time of a turn. It only runs while the game waits for the
   /// player, not while the die rolls or the pawn walks.
@@ -120,6 +143,11 @@ class GameController extends Notifier<GameState> {
   }
 
   void _onTimeRanOut() {
+    if (_isPersonInAuction && !state.isHostActive) {
+      // Only this player is out; the others go on.
+      _leaveAuction();
+      return;
+    }
     final hasPopup = !state.canRoll;
     state = state.copyWith(event: const TimeRanOut());
     if (hasPopup) {
@@ -235,14 +263,12 @@ class GameController extends Notifier<GameState> {
     await _visitTile();
   }
 
-  /// Everyone takes part, so the auction gets the full time of a turn. In the
-  /// robot's auction the person decides.
   Future<void> _visitAuction() async {
-    state = state.copyWith(
-      auction: const Auction(),
-      secondsLeft: GameState.turnSeconds,
-    );
-    await _askPlayer(TurnPhase.auction);
+    if (state.currentPlayer.isAi && state.currentPlayer.cities.isEmpty) return;
+    state = state.openAuction();
+    final end = _askPlayer(TurnPhase.auction);
+    unawaited(_playAuctionAsAi());
+    await end;
   }
 
   /// Opens a popup for the current player and waits for their answer. Without

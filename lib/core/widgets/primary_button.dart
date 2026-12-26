@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
+import 'raised_frame.dart';
 
 /// Colours of a [PrimaryButton].
 enum PrimaryButtonStyle {
@@ -82,29 +83,14 @@ class _PrimaryButtonState extends State<PrimaryButton> {
       curve: Curves.easeInOut,
       width: widget.width,
       height: PrimaryButton.faceHeight + PrimaryButton.depth,
-      child: AnimatedPadding(
-        duration: const Duration(milliseconds: 80),
-        padding: EdgeInsets.only(top: sink, bottom: PrimaryButton.depth - sink),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 80),
-          padding: const EdgeInsets.all(_rimWidth),
-          decoration: BoxDecoration(
-            color: AppColors.buttonRim,
-            borderRadius: BorderRadius.circular(_outerRadius),
-            // Hard-edged shadows, painted in order, form the 3D side.
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.buttonShadow,
-                offset: Offset(0, PrimaryButton.depth - sink),
-              ),
-              BoxShadow(
-                color: widget.style.edge,
-                offset: Offset(0, PrimaryButton._edge - sink),
-              ),
-            ],
-          ),
-          child: _buildFace(context),
-        ),
+      child: RaisedFrame(
+        style: widget.style,
+        radius: _outerRadius,
+        rimWidth: _rimWidth,
+        edge: PrimaryButton._edge,
+        shadow: PrimaryButton._shadow,
+        sink: sink,
+        child: _buildFace(context),
       ),
     );
   }
@@ -112,31 +98,20 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   Widget _buildFace(BuildContext context) {
     final radius = BorderRadius.circular(_outerRadius - _rimWidth);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: widget.style.face,
-        ),
-        border: Border.all(color: widget.style.outline, width: 1.5),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Semantics(
-          button: true,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: widget.onPressed,
-            onHighlightChanged: (value) => setState(() => _pressed = value),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: _buildLabel(context),
-                ),
+    return Material(
+      type: MaterialType.transparency,
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: widget.onPressed,
+          onHighlightChanged: (value) => setState(() => _pressed = value),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _buildLabel(context),
               ),
             ),
           ),
