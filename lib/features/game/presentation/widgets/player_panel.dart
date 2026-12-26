@@ -22,8 +22,8 @@ enum PlayerPanelLayout {
   final double height;
 }
 
-/// A player's pawn, name, cash and progress towards the goal. Lit up while
-/// it is their turn.
+/// A player's pawn, name, cash, total value and progress towards the goal. Lit
+/// up while it is their turn.
 class PlayerPanel extends StatelessWidget {
   const PlayerPanel({
     super.key,
@@ -183,6 +183,21 @@ class PlayerPanel extends StatelessWidget {
     double scale = 1,
   }) {
     final style = Theme.of(context).textTheme.titleSmall;
+    final cash = Text(
+      formatMoney(player.cash),
+      semanticsLabel: 'Cash ${formatMoney(player.cash)}',
+      style: style?.copyWith(
+        fontSize: 17 * scale,
+        height: 1.2,
+        color: player.cash < 0 ? const Color(0xFFFFB3AB) : AppColors.buttonRim,
+      ),
+    );
+    final total = Text(
+      '/ ${formatMoney(player.netWorth)}',
+      semanticsLabel: 'Total value ${formatMoney(player.netWorth)}',
+      style: style?.copyWith(fontSize: 14 * scale, height: 1.2),
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: alignment,
@@ -191,14 +206,18 @@ class PlayerPanel extends StatelessWidget {
           player.name,
           style: style?.copyWith(fontSize: 15 * scale, height: 1.2),
         ),
-        Text(
-          formatMoney(player.cash),
-          style: style?.copyWith(
-            fontSize: 17 * scale,
-            height: 1.2,
-            color: AppColors.buttonRim,
-          ),
-        ),
+        // Only two players leave enough width for both on one line.
+        if (layout == PlayerPanelLayout.wide)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [cash, const SizedBox(width: 4), total],
+          )
+        else ...[
+          cash,
+          total,
+        ],
       ],
     );
   }

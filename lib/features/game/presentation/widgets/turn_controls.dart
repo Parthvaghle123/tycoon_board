@@ -36,9 +36,14 @@ class TurnControls extends StatelessWidget {
       TurnPhase.rolling => (player.name, 'Rolling…'),
       TurnPhase.moving => (
         player.name,
-        game.event is StartBonusPaid ? _eventText! : 'Rolled ${game.die}',
+        switch (game.event) {
+          StartBonusPaid() || ChanceMove() => _eventText!,
+          _ => 'Rolled ${game.die}',
+        },
       ),
-      TurnPhase.deciding => (player.name, 'Landed on ${player.tile.name}'),
+      TurnPhase.deciding ||
+      TurnPhase.chance ||
+      TurnPhase.auction => (player.name, 'Landed on ${player.tile.name}'),
       TurnPhase.landed => (
         player.name,
         _eventText ?? 'Landed on ${player.tile.name}',
@@ -56,8 +61,21 @@ class TurnControls extends StatelessWidget {
   String? get _eventText => switch (game.event) {
     null => null,
     StartBonusPaid() => 'Got ${formatMoney(GamePlayer.startBonus)} from Start',
+    CityBought(:final sellerIndex?) =>
+      'Bought ${game.currentPlayer.tile.name} '
+          'from ${game.players[sellerIndex].name}',
     CityBought() => 'Bought ${game.currentPlayer.tile.name}',
+    ChanceCash(:final change) =>
+      change < 0
+          ? 'Chance: lost ${formatMoney(-change)}'
+          : 'Chance: won ${formatMoney(change)}',
+    ChanceMove() => 'Chance: go to ${game.currentPlayer.tile.name}',
+    AuctionCancelled() => 'Auction cancelled',
+    BoxesTraded(:final partnerIndex) =>
+      'Traded with ${game.players[partnerIndex].name}',
     CityUpgraded(:final tileIndex) => 'Upgraded ${boardTiles[tileIndex].name}',
+    CityTooExpensive() => 'Not enough cash for ${game.currentPlayer.tile.name}',
+    RollAgain() => 'Rolled a ${GameState.bonusRoll}! Roll again',
     JailFinePaid() => 'Paid ${formatMoney(GamePlayer.jailFine)} to stay free',
     TimeRanOut() => "Time's up!",
     SentToJail() => 'Goes to jail for ${GamePlayer.jailSentence} turns',

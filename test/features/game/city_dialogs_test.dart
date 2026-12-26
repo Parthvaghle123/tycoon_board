@@ -68,17 +68,6 @@ void main() {
     expect(find.text(r'$125'), findsNWidgets(3));
   });
 
-  testWidgets('says so when there is not enough cash', (tester) async {
-    await pumpOffer(
-      tester,
-      const GamePlayer(name: 'Player 1', position: 27, cash: 100),
-    );
-    expect(find.text('Not enough cash'), findsOneWidget);
-    await tester.tap(find.text('Buy'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CityOfferDialog), findsOneWidget);
-  });
-
   testWidgets('fits a small screen with large text', (tester) async {
     tester.view
       ..physicalSize = const Size(320, 568)

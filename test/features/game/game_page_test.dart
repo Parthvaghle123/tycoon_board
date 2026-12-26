@@ -6,7 +6,9 @@ import 'package:tycoon_board/features/game/domain/board_tile.dart';
 import 'package:tycoon_board/features/game/domain/game_state.dart';
 import 'package:tycoon_board/features/game/presentation/pages/game_page.dart';
 import 'package:tycoon_board/features/game/presentation/providers/game_providers.dart';
+import 'package:tycoon_board/features/game/presentation/widgets/auction_dialog.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/board_tile_view.dart';
+import 'package:tycoon_board/features/game/presentation/widgets/chance_dialog.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/city_dialogs.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/jail_dialog.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/player_panel.dart';
@@ -15,12 +17,14 @@ import 'package:tycoon_board/features/game/presentation/widgets/turn_clock.dart'
 import 'package:tycoon_board/features/quick_play/domain/quick_play_mode.dart';
 
 /// Opens a game in which the die always shows [die]. A die has no 7, but it
-/// leads to the "?" corner, the nearest tile without an offer.
+/// leads to the "?" corner, where [chance] is drawn.
 Future<GameState Function()> openGame(
   WidgetTester tester,
   QuickPlayMode mode, {
   int die = 7,
+  ChanceCard chance = const CashWon(100),
   int? rounds = 20,
+  int? cash,
 }) async {
   final setup = (
     mode: mode,
@@ -29,7 +33,14 @@ Future<GameState Function()> openGame(
   );
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [dieProvider.overrideWithValue(() => die)],
+      overrides: [
+        dieProvider.overrideWithValue(() => die),
+        chanceProvider.overrideWithValue((_) => chance),
+        if (cash != null)
+          gameControllerProvider.overrideWith2(
+            (setup) => _GameWithCash(setup, cash),
+          ),
+      ],
       child: MaterialApp(
         theme: AppTheme.dark,
         home: GamePage(setup: setup),
@@ -43,12 +54,37 @@ Future<GameState Function()> openGame(
   return () => container.read(gameControllerProvider(setup));
 }
 
+/// Gives every player [cash] to start with.
+class _GameWithCash extends GameController {
+  _GameWithCash(super.setup, this.cash);
+
+  final int cash;
+
+  @override
+  GameState build() {
+    final game = super.build();
+    return game.copyWith(
+      players: [for (final player in game.players) player.copyWith(cash: cash)],
+    );
+  }
+}
+
 /// Lets game time pass in small steps, so each timer can start the next one.
 Future<void> passTime(WidgetTester tester, Duration duration) async {
   const step = Duration(milliseconds: 50);
   for (var t = Duration.zero; t < duration; t += step) {
     await tester.pump(step);
   }
+}
+
+/// Rolls a seven and, when that leads to "?", confirms the card.
+Future<void> rollSeven(WidgetTester tester) async {
+  await tester.tap(find.text('Roll'));
+  await passTime(tester, const Duration(seconds: 3));
+  if (find.byType(ChanceDialog).evaluate().isNotEmpty) {
+    await tester.tap(find.text('Collect'));
+  }
+  await passTime(tester, const Duration(seconds: 2));
 }
 
 void main() {
@@ -84,7 +120,9 @@ void main() {
 
     // A second tap during the turn must not roll again.
     await tester.tap(find.text('Roll'));
-    await passTime(tester, const Duration(seconds: 5));
+    await passTime(tester, const Duration(seconds: 3));
+    await tester.tap(find.text('Collect'));
+    await passTime(tester, const Duration(seconds: 2));
 
     expect(game().players[0].tile.name, 'Chance');
     expect(game().players[1].position, 0);
@@ -94,18 +132,29 @@ void main() {
 
   testWidgets('the robot takes its turn by itself', (tester) async {
     final game = await openGame(tester, QuickPlayMode.ai);
-    await tester.tap(find.text('Roll'));
-    await passTime(tester, const Duration(seconds: 10));
+    await rollSeven(tester);
+    await passTime(tester, const Duration(seconds: 5));
 
+    // The robot gets its card without a popup.
+    expect(find.byType(ChanceDialog), findsNothing);
     expect(game().players[0].position, 7);
     expect(game().players[1].position, 7);
+    expect(game().players[1].cash, 1100);
     expect(game().canRoll, isTrue);
     expect(find.text('Your turn'), findsOneWidget);
   });
 
-  testWidgets('pawns continue past the end of the board', (tester) async {
+  testWidgets('a six gives the player another turn, past START too', (
+    tester,
+  ) async {
     final game = await openGame(tester, QuickPlayMode.twoPlayers, die: 6);
-    for (var turn = 0; turn < 9; turn++) {
+    for (var turn = 0; turn < 5; turn++) {
+      expect(game().currentIndex, 0);
+      expect(game().canRoll, isTrue);
+      expect(
+        find.text('Rolled a 6! Roll again'),
+        turn == 0 ? findsNothing : findsOneWidget,
+      );
       await tester.tap(find.text('Roll'));
       await passTime(tester, const Duration(seconds: 4));
       if (find.text('Pass').evaluate().isNotEmpty) {
@@ -114,6 +163,8 @@ void main() {
       await passTime(tester, const Duration(seconds: 2));
     }
     expect(game().players[0].position, 30 % 28);
+    expect(game().round, 1);
+    expect(game().secondsLeft, GameState.turnSeconds);
     expect(
       game().players[0].cash,
       GamePlayer.startingCash + GamePlayer.startBonus,
@@ -170,6 +221,135 @@ void main() {
     await passTime(tester, const Duration(seconds: 2));
   });
 
+  testWidgets('a six is no use to a player whose time runs out', (
+    tester,
+  ) async {
+    final game = await openGame(tester, QuickPlayMode.twoPlayers, die: 6);
+    await tester.tap(find.text('Roll'));
+    for (var i = 0; i < 65; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await passTime(tester, const Duration(seconds: 3));
+    expect(find.byType(CityOfferDialog), findsNothing);
+    expect(game().currentIndex, 1);
+
+    // The die still shows 6, but player 2 has not rolled.
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await passTime(tester, const Duration(seconds: 2));
+    expect(game().currentIndex, 0);
+  });
+
+  testWidgets('a city that is too expensive is not offered', (tester) async {
+    final game = await openGame(
+      tester,
+      QuickPlayMode.twoPlayers,
+      die: 1,
+      cash: 99,
+    );
+    await tester.tap(find.text('Roll'));
+    await passTime(tester, const Duration(milliseconds: 1500));
+    expect(find.byType(CityOfferDialog), findsNothing);
+    expect(find.text('Not enough cash for Rio'), findsOneWidget);
+    await passTime(tester, const Duration(milliseconds: 1500));
+    expect(game().currentIndex, 1);
+    expect(game().players[0].cash, 99);
+  });
+
+  testWidgets('"?" does not offer a city that is too expensive', (
+    tester,
+  ) async {
+    final game = await openGame(
+      tester,
+      QuickPlayMode.twoPlayers,
+      chance: const MoveToTile(22),
+      cash: 300,
+    );
+    await tester.tap(find.text('Roll'));
+    await passTime(tester, const Duration(seconds: 3));
+    expect(find.textContaining('costs more than you have'), findsOneWidget);
+    await tester.tap(find.text('Go'));
+    await passTime(tester, const Duration(seconds: 3));
+    expect(find.byType(CityOfferDialog), findsNothing);
+    expect(game().players[0].position, 22);
+    expect(game().currentIndex, 1);
+  });
+
+  testWidgets('winning cash on "?" can reach the goal', (tester) async {
+    await openGame(tester, QuickPlayMode.twoPlayers, cash: 2900);
+    await rollSeven(tester);
+    expect(find.text('Player 1 wins!'), findsOneWidget);
+    expect(find.text(r'Reached the $3,000 goal'), findsOneWidget);
+    expect(find.text('Winner'), findsOneWidget);
+    expect(find.text('Lost'), findsOneWidget);
+  });
+
+  testWidgets('the START bonus wins before the tile is visited', (
+    tester,
+  ) async {
+    // One lap and a step, which leads to Rio.
+    await openGame(tester, QuickPlayMode.twoPlayers, die: 29, cash: 2850);
+    await tester.tap(find.text('Roll'));
+    await passTime(tester, const Duration(seconds: 11));
+    expect(find.byType(CityOfferDialog), findsNothing);
+    expect(find.text('Player 1 wins!'), findsOneWidget);
+  });
+
+  testWidgets('the cards show cash and total value', (tester) async {
+    await openGame(tester, QuickPlayMode.twoPlayers, die: 3);
+    expect(find.text(r'/ $1,000'), findsNWidgets(2));
+    await tester.tap(find.text('Roll'));
+    await passTime(tester, const Duration(milliseconds: 2500));
+    await tester.tap(find.text('Buy'));
+    await passTime(tester, const Duration(seconds: 2));
+    expect(find.text(r'$870'), findsOneWidget);
+    expect(find.text(r'/ $1,000'), findsNWidgets(2));
+
+    // Player 2 pays $15 rent on Bangkok.
+    await tester.tap(find.text('Roll'));
+    await passTime(tester, const Duration(seconds: 2));
+    expect(find.text(r'$885'), findsOneWidget);
+    expect(find.text(r'/ $1,015'), findsOneWidget);
+    expect(find.text(r'$985'), findsOneWidget);
+    expect(find.text(r'/ $985'), findsOneWidget);
+    await passTime(tester, const Duration(seconds: 2));
+  });
+
+  testWidgets('players can go on in debt', (tester) async {
+    final game = await openGame(
+      tester,
+      QuickPlayMode.twoPlayers,
+      chance: const CashLost(130),
+      cash: 100,
+    );
+    // Both lose $130, and play on in debt.
+    for (var turn = 0; turn < 2; turn++) {
+      await tester.tap(find.text('Roll'));
+      await passTime(tester, const Duration(seconds: 3));
+      await tester.tap(find.text('Pay'));
+      await passTime(tester, const Duration(seconds: 2));
+    }
+    expect(game().players[0].cash, -30);
+    expect(find.text(r'-$30'), findsNWidgets(2));
+    expect(game().canRoll, isTrue);
+  });
+
+  testWidgets('falling to -\$500 ends the game', (tester) async {
+    await openGame(
+      tester,
+      QuickPlayMode.twoPlayers,
+      chance: const CashLost(150),
+      cash: -350,
+    );
+    await tester.tap(find.text('Roll'));
+    await passTime(tester, const Duration(seconds: 3));
+    await tester.tap(find.text('Pay'));
+    await passTime(tester, const Duration(seconds: 2));
+    expect(find.text('Player 2 wins!'), findsOneWidget);
+    expect(find.text(r"Player 1's cash fell to -$500"), findsOneWidget);
+  });
+
   testWidgets(r'completing a lap pays $200 and shows it', (tester) async {
     // The seventh four of a player reaches START.
     final game = await openGame(tester, QuickPlayMode.twoPlayers, die: 4);
@@ -196,10 +376,10 @@ void main() {
     /// Rolls until player 1 is on JAIL; player 2 is one roll behind.
     Future<GameState Function()> openAtJail(WidgetTester tester) async {
       final game = await openGame(tester, QuickPlayMode.twoPlayers);
-      for (var turn = 0; turn < 3; turn++) {
-        await tester.tap(find.text('Roll'));
-        await passTime(tester, Duration(seconds: turn < 2 ? 5 : 3));
-      }
+      await rollSeven(tester);
+      await rollSeven(tester);
+      await tester.tap(find.text('Roll'));
+      await passTime(tester, const Duration(seconds: 3));
       expect(find.byType(JailDialog), findsOneWidget);
       return game;
     }
@@ -208,7 +388,7 @@ void main() {
       final game = await openAtJail(tester);
       await tester.tap(find.text('Buy'));
       await passTime(tester, const Duration(seconds: 2));
-      expect(game().players[0].cash, 850);
+      expect(game().players[0].cash, 950);
       expect(game().players[0].isJailed, isFalse);
       expect(game().currentIndex, 1);
     });
@@ -217,26 +397,152 @@ void main() {
       final game = await openAtJail(tester);
       await tester.tap(find.text('Pass'));
       await passTime(tester, const Duration(seconds: 2));
-      expect(game().players[0].cash, 1000);
+      expect(game().players[0].cash, 1100);
 
-      // Player 2 has three turns in a row, on 14, 21 and 28 (START).
+      // Player 2 has three turns in a row, on 14, 21 (an auction) and START.
       for (var missed = 0; missed < 3; missed++) {
         expect(game().players[0].jailTurns, 3 - missed);
         expect(game().currentIndex, 1);
         await tester.tap(find.text('Roll'));
         await passTime(tester, const Duration(seconds: 3));
         if (missed == 0) await tester.tap(find.text('Buy'));
+        if (missed == 1) await tester.tap(find.text('Cancel Auction'));
         await passTime(tester, const Duration(seconds: 5));
       }
       expect(game().players[0].isJailed, isFalse);
 
       // Player 1 is still on JAIL, and may roll after player 2's next turn.
       expect(game().currentIndex, 1);
-      await tester.tap(find.text('Roll'));
-      await passTime(tester, const Duration(seconds: 5));
+      await rollSeven(tester);
       expect(game().currentIndex, 0);
       expect(game().canRoll, isTrue);
       expect(game().players[0].position, 14);
+    });
+  });
+
+  group('chance', () {
+    Future<void> land(WidgetTester tester) async {
+      await tester.tap(find.text('Roll'));
+      await passTime(tester, const Duration(seconds: 3));
+      expect(find.byType(ChanceDialog), findsOneWidget);
+    }
+
+    testWidgets('can take cash', (tester) async {
+      final game = await openGame(
+        tester,
+        QuickPlayMode.twoPlayers,
+        chance: const CashLost(130),
+      );
+      await land(tester);
+      expect(find.text(r'You lose $130!'), findsOneWidget);
+      expect(game().players[0].cash, 1000);
+      await tester.tap(find.text('Pay'));
+      await passTime(tester, const Duration(milliseconds: 500));
+      expect(game().players[0].cash, 870);
+      expect(find.text(r'Chance: lost $130'), findsOneWidget);
+      await passTime(tester, const Duration(seconds: 2));
+      expect(game().currentIndex, 1);
+    });
+
+    testWidgets('can send players to a city and buy it from its owner', (
+      tester,
+    ) async {
+      final game = await openGame(
+        tester,
+        QuickPlayMode.twoPlayers,
+        chance: const MoveToTile(22),
+      );
+      for (var turn = 0; turn < 2; turn++) {
+        await land(tester);
+        expect(find.text('Go to Paris!'), findsOneWidget);
+        await tester.tap(find.text('Go'));
+        await passTime(tester, const Duration(seconds: 2));
+        expect(game().currentPlayer.position, 22);
+        expect(find.byType(CityOfferDialog), findsOneWidget);
+        expect(
+          find.text(r'Player 1 owns it and gets $350'),
+          turn == 0 ? findsNothing : findsOneWidget,
+        );
+        await tester.tap(find.text('Buy'));
+        await passTime(tester, const Duration(seconds: 2));
+        expect(game().ownerOf(22), turn);
+      }
+      expect(game().players[0].cash, 1000);
+      expect(game().players[1].cash, 650);
+    });
+
+    testWidgets('passing on the city of another player is free', (
+      tester,
+    ) async {
+      final game = await openGame(
+        tester,
+        QuickPlayMode.twoPlayers,
+        chance: const MoveToTile(22),
+      );
+      for (final answer in ['Buy', 'Pass']) {
+        await land(tester);
+        await tester.tap(find.text('Go'));
+        await passTime(tester, const Duration(seconds: 2));
+        await tester.tap(find.text(answer));
+        await passTime(tester, const Duration(seconds: 2));
+      }
+      expect(game().ownerOf(22), 0);
+      expect(game().players[1].cash, 1000);
+    });
+
+    testWidgets('is applied without an offer when the time runs out', (
+      tester,
+    ) async {
+      final game = await openGame(
+        tester,
+        QuickPlayMode.twoPlayers,
+        chance: const MoveToTile(22),
+      );
+      await land(tester);
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await passTime(tester, const Duration(seconds: 3));
+      expect(find.byType(ChanceDialog), findsNothing);
+      expect(find.byType(CityOfferDialog), findsNothing);
+      expect(game().players[0].position, 22);
+      expect(game().ownerOf(22), isNull);
+      expect(game().currentIndex, 1);
+      expect(game().canRoll, isTrue);
+    });
+
+    testWidgets('lets the robot buy a city from a person', (tester) async {
+      final game = await openGame(
+        tester,
+        QuickPlayMode.ai,
+        chance: const MoveToTile(22),
+      );
+      await land(tester);
+      await tester.tap(find.text('Go'));
+      await passTime(tester, const Duration(seconds: 2));
+      await tester.tap(find.text('Buy'));
+      await passTime(tester, const Duration(seconds: 8));
+      expect(game().ownerOf(22), 1);
+      expect(game().players[0].cash, 1000);
+      expect(game().players[1].cash, 650);
+      expect(game().canRoll, isTrue);
+    });
+
+    testWidgets('fits a small screen with large text', (tester) async {
+      tester.view
+        ..physicalSize = const Size(320, 568)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await openGame(
+        tester,
+        QuickPlayMode.twoPlayers,
+        chance: const MoveToTile(18),
+      );
+      await tester.ensureVisible(find.text('Roll'));
+      await land(tester);
+      await tester.ensureVisible(find.text('Go'));
     });
   });
 
@@ -303,24 +609,42 @@ void main() {
     expect(find.text(r'$3,000'), findsOneWidget);
   });
 
-  testWidgets('the solo debug game starts rich and has no goal', (
+  testWidgets('the solo debug game visits ? and AUCTION, then plays on', (
     tester,
   ) async {
     final game = await openGame(
       tester,
       QuickPlayMode.onePlayer,
       die: 3,
+      chance: const MoveToTile(22),
       rounds: null,
     );
     expect(find.text(r'$200,000'), findsOneWidget);
     expect(find.text('None'), findsOneWidget);
+    expect(game().canRoll, isFalse);
 
+    await passTime(tester, const Duration(seconds: 2));
+    expect(game().currentPlayer.position, 7);
+    await tester.tap(find.text('Go'));
+    await passTime(tester, const Duration(seconds: 2));
+    await tester.tap(find.text('Buy'));
+    await passTime(tester, const Duration(seconds: 2));
+    expect(game().currentPlayer.position, 21);
+    expect(find.byType(AuctionDialog), findsOneWidget);
+    expect(find.byType(CityOfferDialog), findsNothing);
+    await tester.tap(find.text('Cancel Auction'));
+    await passTime(tester, const Duration(seconds: 2));
+    expect(find.byType(AuctionDialog), findsNothing);
+    expect(game().players.single.cash, 199650);
+    expect(game().round, 2);
+
+    // Three steps from AUCTION is London.
     await tester.tap(find.text('Roll'));
     await passTime(tester, const Duration(milliseconds: 2500));
     await tester.tap(find.text('Buy'));
     await passTime(tester, const Duration(seconds: 2));
-    expect(game().players.single.cash, 199870);
-    expect(game().round, 2);
+    expect(game().players.single.cash, 199230);
+    expect(game().round, 3);
     expect(game().canRoll, isTrue);
   });
 
@@ -328,10 +652,8 @@ void main() {
     tester,
   ) async {
     final game = await openGame(tester, QuickPlayMode.twoPlayers, rounds: 1);
-    for (var turn = 0; turn < 2; turn++) {
-      await tester.tap(find.text('Roll'));
-      await passTime(tester, const Duration(seconds: 5));
-    }
+    await rollSeven(tester);
+    await rollSeven(tester);
     expect(find.text('Game Over'), findsOneWidget);
     expect(find.text("It's a draw!"), findsOneWidget);
 
@@ -348,7 +670,10 @@ void main() {
     await tester.tap(find.text('Roll'));
     await tester.pump();
     await tester.tap(find.byTooltip('Leave game'));
-    await passTime(tester, const Duration(seconds: 10));
+    await passTime(tester, const Duration(seconds: 3));
+    // The card opens on top of the question.
+    await tester.tap(find.text('Collect'));
+    await passTime(tester, const Duration(seconds: 7));
     expect(find.text('Leave game?'), findsNothing);
     expect(find.text('Game Over'), findsOneWidget);
   });

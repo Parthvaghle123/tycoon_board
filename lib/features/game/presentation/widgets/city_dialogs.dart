@@ -12,8 +12,8 @@ import 'offer_widgets.dart';
 import 'rent_table.dart';
 import 'utility_icons.dart';
 
-/// Offers the city the current player is on: to buy it when it is free, or to
-/// upgrade it when it is theirs. Closes with true when they accept.
+/// Offers the city the current player is on: to upgrade it when it is theirs,
+/// or else to buy it, from its owner if it has one. Closes with true when they accept.
 class CityOfferDialog extends StatelessWidget {
   const CityOfferDialog({super.key, required this.game, this.clock});
 
@@ -28,14 +28,17 @@ class CityOfferDialog extends StatelessWidget {
     final index = player.position;
     final tile = player.tile;
     final group = tile.group!;
-    final isUpgrade = game.ownerOf(index) != null;
+    final owner = game.ownerOf(index);
+    final isUpgrade = owner == game.currentIndex;
+    final seller = isUpgrade || owner == null ? null : game.players[owner];
 
     // What the player will have after accepting.
-    final level = isUpgrade ? game.levelOf(index) + 1 : 0;
-    final cost = isUpgrade ? group.upgradeCost(level) : tile.price!;
-    final canPay = player.cash >= cost;
+    final level = game.levelOf(index) + (isUpgrade ? 1 : 0);
+    final cost = isUpgrade
+        ? group.upgradeCost(level)
+        : game.purchasePriceOf(index);
     final cities = player.citiesIn(group) + (isUpgrade ? 0 : 1);
-    final rent = isUpgrade ? group.rentAtLevel(level) : group.rents[cities - 1];
+    final rent = level > 0 ? group.rentAtLevel(level) : group.rents[cities - 1];
 
     return PopScope(
       canPop: false,
@@ -52,6 +55,12 @@ class CityOfferDialog extends StatelessWidget {
                 amount: cost,
                 icon: utilityIcons[tile.type],
               ),
+            if (seller != null)
+              Text(
+                '${seller.name} owns it and gets ${formatMoney(cost)}',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -61,10 +70,9 @@ class CityOfferDialog extends StatelessWidget {
                       playerIndex: game.currentIndex,
                       height: 34,
                     ),
-                    label: canPay ? 'Your cash' : 'Not enough cash',
+                    label: 'Your cash',
                     before: player.cash,
-                    after: canPay ? player.cash - cost : null,
-                    isWarning: !canPay,
+                    after: player.cash - cost,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -76,7 +84,7 @@ class CityOfferDialog extends StatelessWidget {
                       size: 30,
                     ),
                     label: 'Rent you get',
-                    before: game.rentOf(index),
+                    before: isUpgrade ? game.rentOf(index) : 0,
                     after: rent,
                   ),
                 ),
@@ -94,7 +102,7 @@ class CityOfferDialog extends StatelessWidget {
               acceptIcon: isUpgrade
                   ? Icons.arrow_upward_rounded
                   : Icons.check_rounded,
-              canAccept: canPay,
+              canAccept: true,
             ),
           ],
         ),

@@ -54,6 +54,18 @@ class GameOverDialog extends StatelessWidget {
     GameResult.win => '${game.leaders.single.name} wins!',
   };
 
+  /// Why the game has ended before its last round.
+  String? get _reason {
+    if (game.bankruptPlayer case final player?) {
+      return player.name == 'You'
+          ? 'Your cash fell to ${formatMoney(player.cash)}'
+          : "${player.name}'s cash fell to ${formatMoney(player.cash)}";
+    }
+    return game.isGoalReached
+        ? 'Reached the ${formatMoney(game.setup.netWorthGoal!)} goal'
+        : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -73,6 +85,12 @@ class GameOverDialog extends StatelessWidget {
               textAlign: TextAlign.center,
               style: textTheme.headlineMedium,
             ),
+            if (_reason case final reason?)
+              Text(
+                reason,
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium,
+              ),
             const SizedBox(height: 12),
             for (final (index, player) in standings)
               _StandingRow(
@@ -138,7 +156,22 @@ class _StandingRow extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(player.name, style: style),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(player.name, style: style?.copyWith(height: 1.15)),
+                  if (hasWon != null)
+                    Text(
+                      isWinner ? 'Winner' : 'Lost',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        height: 1.15,
+                        color: isWinner
+                            ? AppColors.buttonRim
+                            : const Color(0xFFFF8F85),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 8),

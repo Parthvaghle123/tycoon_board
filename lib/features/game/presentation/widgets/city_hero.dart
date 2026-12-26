@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/game_card.dart';
 import '../../domain/city_group.dart';
 import 'city_colors.dart';
@@ -50,7 +51,7 @@ class CityHero extends StatelessWidget {
     final (light, dark) = cityGroupColors[group]!;
     return PopupHero(
       background: _ScenePainter(light, dark),
-      amount: amount,
+      tag: formatMoney(amount),
       child: _buildSubject(),
     );
   }

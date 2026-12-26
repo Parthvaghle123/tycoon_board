@@ -1,15 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/utils/money.dart';
 
-/// Gold-framed picture at the top of a game popup, with [amount] on a price
-/// tag that hangs over its lower edge.
+/// Gold-framed picture at the top of a game popup, with [tag] on a label
+/// that hangs over its lower edge.
 class PopupHero extends StatelessWidget {
   const PopupHero({
     super.key,
     required this.background,
-    required this.amount,
+    required this.tag,
     required this.child,
     this.foreground,
   });
@@ -18,7 +17,7 @@ class PopupHero extends StatelessWidget {
 
   final CustomPainter background;
   final CustomPainter? foreground;
-  final int amount;
+  final String tag;
   final Widget child;
 
   @override
@@ -73,7 +72,7 @@ class PopupHero extends StatelessWidget {
     child: Center(
       widthFactor: 1,
       child: Text(
-        formatMoney(amount),
+        tag,
         style: Theme.of(context).textTheme.headlineMedium?.copyWith(
           fontSize: 26,
           height: 1.1,

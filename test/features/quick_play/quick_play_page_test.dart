@@ -54,6 +54,12 @@ void main() {
     }
   });
 
+  Future<void> passTransition(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
   testWidgets('every mode asks for the setup, then opens its game', (
     tester,
   ) async {
@@ -74,7 +80,8 @@ void main() {
       }
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start Game'));
-      await tester.pumpAndSettle();
+      // The debug game soon opens a popup, so there is no settling here.
+      await passTransition(tester);
       expect(tester.widget<GamePage>(find.byType(GamePage)).setup, (
         mode: mode,
         rounds: null,
@@ -82,7 +89,7 @@ void main() {
       ));
 
       await tester.tap(find.byTooltip('Leave game'));
-      await tester.pumpAndSettle();
+      await passTransition(tester);
       await tester.tap(find.text('Leave'));
       await tester.pumpAndSettle();
       expect(find.byType(GamePage), findsNothing);

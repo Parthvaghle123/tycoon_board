@@ -9,6 +9,8 @@ import '../../domain/board_tile.dart';
 import '../../domain/game_setup.dart';
 import '../../domain/game_state.dart';
 import '../providers/game_providers.dart';
+import '../widgets/auction_dialog.dart';
+import '../widgets/chance_dialog.dart';
 import '../widgets/city_dialogs.dart';
 import '../widgets/game_board.dart';
 import '../widgets/game_dialogs.dart';
@@ -48,9 +50,11 @@ class GamePage extends ConsumerWidget {
     final accepted = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => game.currentPlayer.tile.type == TileType.jail
-          ? JailDialog(game: game, clock: clock)
-          : CityOfferDialog(game: game, clock: clock),
+      builder: (_) => switch (game.currentPlayer.tile.type) {
+        TileType.jail => JailDialog(game: game, clock: clock),
+        TileType.chance => ChanceDialog(game: game, clock: clock),
+        _ => CityOfferDialog(game: game, clock: clock),
+      },
     );
     if (!context.mounted) return;
     ref
@@ -106,10 +110,19 @@ class GamePage extends ConsumerWidget {
     final game = ref.watch(provider);
     ref.listen(provider, (previous, next) {
       if (next.phase == previous?.phase) return;
-      if (previous?.phase == TurnPhase.deciding && next.secondsLeft <= 0) {
+      const withPopup = [TurnPhase.deciding, TurnPhase.chance];
+      if (withPopup.contains(previous?.phase) && next.secondsLeft <= 0) {
         _closePopups(context);
       }
-      if (next.phase == TurnPhase.deciding) _showOffer(context, ref, next);
+      if (previous?.phase == TurnPhase.auction) _closePopups(context);
+      if (next.phase == TurnPhase.auction) {
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => AuctionDialog(setup: setup),
+        );
+      }
+      if (withPopup.contains(next.phase)) _showOffer(context, ref, next);
       if (next.phase == TurnPhase.finished) _showResult(context, ref, next);
     });
 

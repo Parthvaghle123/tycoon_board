@@ -14,6 +14,13 @@ final dieProvider = Provider<int Function()>((ref) {
   return () => random.nextInt(6) + 1;
 });
 
+/// Draws the card for "?" from the tiles the player can be sent to.
+/// Overridden in tests to get known results.
+final chanceProvider = Provider<ChanceCard Function(List<int> targets)>((ref) {
+  final random = Random();
+  return (targets) => ChanceCard.draw(random, targets);
+});
+
 final gameControllerProvider = NotifierProvider.autoDispose
     .family<GameController, GameState, GameSetup>(GameController.new);
 
@@ -37,8 +44,12 @@ class GameController extends Notifier<GameState> {
     });
     _startClock();
     final mode = setup.mode;
+    final isDebugGame = mode == QuickPlayMode.onePlayer;
+    if (isDebugGame) unawaited(_playDebugTurn());
     return GameState(
       setup: setup,
+      // Nobody can roll until the debug turn is over.
+      phase: isDebugGame ? TurnPhase.landed : TurnPhase.ready,
       players: mode == QuickPlayMode.ai
           ? const [
               GamePlayer(name: 'You'),
@@ -55,7 +66,8 @@ class GameController extends Notifier<GameState> {
     if (state.canRoll) unawaited(_playTurn());
   }
 
-  /// Answers the offer that the current player has got.
+  /// Answers the offer that the current player has got, or confirms their
+  /// "?" card.
   void decide({required bool accept}) {
     final decision = _decision;
     _decision = null;
@@ -66,6 +78,35 @@ class GameController extends Notifier<GameState> {
   void upgrade(int tileIndex) {
     if (state.canRoll) state = state.upgradeCity(tileIndex);
   }
+
+  /// Offers one of the players' cities in the auction, or takes it back.
+  void toggleOffer(int tileIndex) {
+    if (_isAuction) state = state.toggleOffer(tileIndex);
+  }
+
+  /// Agrees, as the player at [partner], to swap with the current player.
+  void acceptTrade(int partner) {
+    if (_isAuction) state = state.acceptTrade(partner);
+  }
+
+  /// Makes the agreed swap, which ends the auction.
+  void tradeWith(int partner) {
+    if (!_isAuction || state.tradeStepWith(partner) != TradeStep.confirm) {
+      return;
+    }
+    state = state.tradeWith(partner);
+    decide(accept: true);
+  }
+
+  /// Cancels the auction for one player, or for all when it is the current
+  /// player's.
+  void leaveAuction(int playerIndex) {
+    if (!_isAuction) return;
+    state = state.leaveAuction(playerIndex);
+    if (state.isAuctionOver) decide(accept: false);
+  }
+
+  bool get _isAuction => state.phase == TurnPhase.auction && _decision != null;
 
   /// Counts down the time of a turn. It only runs while the game waits for the
   /// player, not while the die rolls or the pawn walks.
@@ -79,14 +120,31 @@ class GameController extends Notifier<GameState> {
   }
 
   void _onTimeRanOut() {
-    final isDeciding = state.phase == TurnPhase.deciding;
+    final hasPopup = !state.canRoll;
     state = state.copyWith(event: const TimeRanOut());
-    if (isDeciding) {
-      // Counts as a pass; the turn then ends by itself.
+    if (hasPopup) {
+      // Counts as a pass; a "?" card is applied all the same. The turn then
+      // ends by itself.
       decide(accept: false);
     } else {
       unawaited(_finishTurn());
     }
+  }
+
+  /// The debug game starts with a visit to "?" and then to AUCTION, to try
+  /// them without having to roll the right numbers.
+  Future<void> _playDebugTurn() async {
+    for (final type in [TileType.chance, TileType.auction]) {
+      await _wait(1000);
+      state = state
+          .jumpTo(boardTiles.indexWhere((tile) => tile.type == type))
+          .copyWith(phase: TurnPhase.landed);
+      await _wait(600);
+      await _visitTile();
+      // Shows what the visit has led to.
+      state = state.copyWith(phase: TurnPhase.landed);
+    }
+    await _finishTurn();
   }
 
   Future<void> _playTurn() async {
@@ -107,16 +165,20 @@ class GameController extends Notifier<GameState> {
       await _wait(state.currentPlayer.position == 0 ? 1200 : 220);
     }
 
-    await _visitTile();
-    await _finishTurn();
+    // The START bonus may have won the game; the tile cannot undo that.
+    if (!state.isGoalReached) await _visitTile();
+    await _finishTurn(
+      // Who lets the time run out is away, and does not get another turn.
+      rollsAgain: steps == GameState.bonusRoll && state.secondsLeft > 0,
+    );
   }
 
   /// Shows how the turn ended, then starts the next one.
-  Future<void> _finishTurn() async {
+  Future<void> _finishTurn({bool rollsAgain = false}) async {
     state = state.copyWith(phase: TurnPhase.landed);
     await _wait(1300);
 
-    state = state.endTurn();
+    state = state.endTurn(rollsAgain: rollsAgain);
     while (state.phase == TurnPhase.jailed) {
       await _wait(1800);
       state = state.serveJailTurn();
@@ -133,18 +195,21 @@ class GameController extends Notifier<GameState> {
   Future<void> _visitTile() async {
     final player = state.currentPlayer;
     final position = player.position;
-    final price = player.tile.price;
     if (player.tile.type == TileType.jail) return _visitJail();
-    if (price == null) return;
+    if (player.tile.type == TileType.chance) return _visitChance();
+    if (player.tile.type == TileType.auction) return _visitAuction();
+    if (player.tile.price == null) return;
 
-    final owner = state.ownerOf(position);
-    if (owner == null) {
-      // People also see the offer when they are short of cash.
+    if (state.isForSale) {
+      if (!state.canBuy) {
+        state = state.copyWith(event: const CityTooExpensive());
+        return;
+      }
       final accepted = player.isAi
-          ? player.cash - price >= _aiReserve
+          ? player.cash - state.purchasePriceOf(position) >= _aiReserve
           : await _askPlayer();
       if (accepted) state = state.buyCity();
-    } else if (owner != state.currentIndex) {
+    } else if (state.ownerOf(position) != state.currentIndex) {
       state = state.payRent();
     } else if (!player.isAi && state.canUpgrade(position)) {
       if (await _askPlayer()) state = state.upgradeCity(position);
@@ -159,9 +224,35 @@ class GameController extends Notifier<GameState> {
     state = pays ? state.payFine() : state.goToJail();
   }
 
-  Future<bool> _askPlayer() {
+  Future<void> _visitChance() async {
+    final card = ref.read(chanceProvider)(state.chanceTargets);
+    state = state.copyWith(chanceCard: card);
+    if (!state.currentPlayer.isAi) await _askPlayer(TurnPhase.chance);
+
+    state = state.applyChanceCard();
+    if (card is! MoveToTile) return;
+    state = state.copyWith(phase: TurnPhase.moving);
+    // Leaves time to see where the pawn went.
+    await _wait(1100);
+    await _visitTile();
+  }
+
+  /// Everyone takes part, so the auction gets the full time of a turn. In the
+  /// robot's auction the person decides.
+  Future<void> _visitAuction() async {
+    state = state.copyWith(
+      auction: const Auction(),
+      secondsLeft: GameState.turnSeconds,
+    );
+    await _askPlayer(TurnPhase.auction);
+  }
+
+  /// Opens a popup for the current player and waits for their answer. Without
+  /// time left they pass.
+  Future<bool> _askPlayer([TurnPhase phase = TurnPhase.deciding]) async {
+    if (state.secondsLeft <= 0) return false;
     final decision = _decision = Completer<bool>();
-    state = state.copyWith(phase: TurnPhase.deciding);
+    state = state.copyWith(phase: phase);
     return decision.future;
   }
 

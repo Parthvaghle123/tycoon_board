@@ -35,7 +35,7 @@ class JailDialog extends StatelessWidget {
             PopupHero(
               background: const _CellPainter(),
               foreground: const _BarsPainter(),
-              amount: fine,
+              tag: formatMoney(fine),
               child: FittedBox(
                 child: PlayerPawn(playerIndex: game.currentIndex, height: 100),
               ),

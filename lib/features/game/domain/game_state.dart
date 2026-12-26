@@ -1,7 +1,12 @@
 import 'dart:math' as math;
 
+import 'auction.dart';
 import 'board_tile.dart';
+import 'chance_card.dart';
 import 'game_setup.dart';
+
+export 'auction.dart';
+export 'chance_card.dart';
 
 class GamePlayer {
   const GamePlayer({
@@ -21,6 +26,9 @@ class GamePlayer {
   /// Paid on JAIL to stay free.
   static const jailFine = 150;
 
+  /// Cash at which a player has lost. Until then they can be in debt.
+  static const debtLimit = -500;
+
   /// Turns a player misses when they do not pay.
   static const jailSentence = 3;
 
@@ -39,17 +47,23 @@ class GamePlayer {
 
   bool get isJailed => jailTurns > 0;
 
+  bool get isBankrupt => cash <= debtLimit;
+
   /// Cash plus everything paid for cities and their upgrades.
   int get netWorth {
     var total = cash;
-    cities.forEach((index, level) {
-      final tile = boardTiles[index];
-      total += tile.price!;
-      for (var paid = 1; paid <= level; paid++) {
-        total += tile.group!.upgradeCost(paid);
-      }
-    });
+    cities.forEach((index, level) => total += _valueOf(index, level));
     return total;
+  }
+
+  /// Price of a city together with its upgrades.
+  static int _valueOf(int tileIndex, int level) {
+    final tile = boardTiles[tileIndex];
+    var value = tile.price!;
+    for (var paid = 1; paid <= level; paid++) {
+      value += tile.group!.upgradeCost(paid);
+    }
+    return value;
   }
 
   BoardTile get tile => boardTiles[position];
@@ -82,6 +96,12 @@ enum TurnPhase {
   /// tile, or to pay the jail fine.
   deciding,
 
+  /// Showing the current player the card they have drawn on "?".
+  chance,
+
+  /// Letting the players swap cities on AUCTION.
+  auction,
+
   /// The current player is done; the next turn is about to start.
   landed,
 
@@ -105,13 +125,49 @@ class StartBonusPaid extends GameEvent {
 }
 
 class CityBought extends GameEvent {
-  const CityBought();
+  const CityBought({this.sellerIndex});
+
+  /// The player who owned the city before, if any.
+  final int? sellerIndex;
+}
+
+/// Cash won, or lost when [change] is negative, on "?".
+class ChanceCash extends GameEvent {
+  const ChanceCash(this.change);
+
+  final int change;
+}
+
+/// "?" has sent the player to the tile they are on now.
+class ChanceMove extends GameEvent {
+  const ChanceMove();
 }
 
 class CityUpgraded extends GameEvent {
   const CityUpgraded(this.tileIndex);
 
   final int tileIndex;
+}
+
+class AuctionCancelled extends GameEvent {
+  const AuctionCancelled();
+}
+
+/// The current player has swapped cities with another one.
+class BoxesTraded extends GameEvent {
+  const BoxesTraded(this.partnerIndex);
+
+  final int partnerIndex;
+}
+
+/// The current player is short of cash for the city they are on.
+class CityTooExpensive extends GameEvent {
+  const CityTooExpensive();
+}
+
+/// The current player has rolled [GameState.bonusRoll] and rolls again.
+class RollAgain extends GameEvent {
+  const RollAgain();
 }
 
 class JailFinePaid extends GameEvent {
@@ -142,11 +198,16 @@ class GameState {
     this.die = 1,
     this.phase = TurnPhase.ready,
     this.event,
+    this.chanceCard,
+    this.auction,
     this.secondsLeft = turnSeconds,
   });
 
   /// Time people have to make their choices in one turn.
   static const turnSeconds = 60;
+
+  /// Rolling this gives the player another turn.
+  static const bonusRoll = 6;
 
   final GameSetup setup;
   final List<GamePlayer> players;
@@ -158,28 +219,51 @@ class GameState {
   final TurnPhase phase;
   final GameEvent? event;
 
+  /// The card drawn in this turn.
+  final ChanceCard? chanceCard;
+
+  /// The auction held in this turn.
+  final Auction? auction;
+
   /// Time the current player has left.
   final int secondsLeft;
 
   GamePlayer get currentPlayer => players[currentIndex];
 
-  /// The richest players: one winner, or several when it is a draw.
+  /// The richest players who are not bankrupt: one winner, or several when it
+  /// is a draw. Empty when a solo player is bankrupt.
   List<GamePlayer> get leaders {
-    final best = players.map((player) => player.netWorth).reduce(math.max);
+    final solvent = players.where((player) => !player.isBankrupt).toList();
+    if (solvent.isEmpty) return const [];
+    final best = solvent.map((player) => player.netWorth).reduce(math.max);
     return [
-      for (final player in players)
+      for (final player in solvent)
         if (player.netWorth == best) player,
     ];
   }
 
   GameResult get result {
     final leaders = this.leaders;
+    if (leaders.isEmpty) return GameResult.lose;
     if (leaders.length > 1) return GameResult.draw;
     return leaders.single.isAi ? GameResult.lose : GameResult.win;
   }
 
+  /// The player whose debt has ended the game, if any.
+  GamePlayer? get bankruptPlayer =>
+      players.where((player) => player.isBankrupt).firstOrNull;
+
+  /// Whether somebody is worth enough to win the game.
+  bool get isGoalReached {
+    final goal = setup.netWorthGoal;
+    return goal != null && players.any((player) => player.netWorth >= goal);
+  }
+
   /// Whether the game waits for a person, so that their time runs.
-  bool get isWaiting => canRoll || phase == TurnPhase.deciding;
+  bool get isWaiting => switch (phase) {
+    TurnPhase.deciding || TurnPhase.chance || TurnPhase.auction => true,
+    _ => canRoll,
+  };
 
   /// Whether a person, rather than the AI, may roll now.
   bool get canRoll => phase == TurnPhase.ready && !currentPlayer.isAi;
@@ -208,13 +292,32 @@ class GameState {
         : group.rents[players[owner].citiesIn(group) - 1];
   }
 
-  /// Whether the current player can buy the city they are on.
-  bool get canBuy {
-    final price = currentPlayer.tile.price;
-    return price != null &&
-        ownerOf(currentPlayer.position) == null &&
-        currentPlayer.cash >= price;
+  /// What a city costs now: its price, plus the upgrades its owner has paid.
+  int purchasePriceOf(int tileIndex) =>
+      GamePlayer._valueOf(tileIndex, levelOf(tileIndex));
+
+  /// Whether the city the current player is on is for sale to them. A city of
+  /// another player is, but only when "?" has sent them there.
+  bool get isForSale {
+    final position = currentPlayer.position;
+    if (currentPlayer.tile.price == null) return false;
+    final owner = ownerOf(position);
+    if (owner == null) return true;
+    final card = chanceCard;
+    return owner != currentIndex &&
+        card is MoveToTile &&
+        card.tileIndex == position;
   }
+
+  bool get canBuy =>
+      isForSale &&
+      currentPlayer.cash >= purchasePriceOf(currentPlayer.position);
+
+  /// Tiles that "?" can send the current player to: all they could buy.
+  List<int> get chanceTargets => [
+    for (final (index, tile) in boardTiles.indexed)
+      if (tile.price != null && !currentPlayer.cities.containsKey(index)) index,
+  ];
 
   /// Whether the current player owns the whole group, and the city still has
   /// an upgrade left that they can pay for.
@@ -235,6 +338,8 @@ class GameState {
     int? die,
     TurnPhase? phase,
     GameEvent? event,
+    ChanceCard? chanceCard,
+    Auction? auction,
     int? secondsLeft,
   }) => GameState(
     setup: setup,
@@ -244,6 +349,8 @@ class GameState {
     die: die ?? this.die,
     phase: phase ?? this.phase,
     event: event ?? this.event,
+    chanceCard: chanceCard ?? this.chanceCard,
+    auction: auction ?? this.auction,
     secondsLeft: secondsLeft ?? this.secondsLeft,
   );
 
@@ -269,16 +376,49 @@ class GameState {
     }, event: isStart ? const StartBonusPaid() : null);
   }
 
+  /// Buys the current city. When another player owns it, they get the money
+  /// and the city keeps its upgrades.
   GameState buyCity() {
     if (!canBuy) return this;
     final player = currentPlayer;
-    return _withPlayers({
+    final position = player.position;
+    final price = purchasePriceOf(position);
+    final seller = ownerOf(position);
+    final changed = {
       currentIndex: player.copyWith(
-        cash: player.cash - player.tile.price!,
-        cities: {...player.cities, player.position: 0},
+        cash: player.cash - price,
+        cities: {...player.cities, position: levelOf(position)},
       ),
-    }, event: const CityBought());
+    };
+    if (seller != null) {
+      changed[seller] = players[seller].copyWith(
+        cash: players[seller].cash + price,
+        cities: {...players[seller].cities}..remove(position),
+      );
+    }
+    return _withPlayers(changed, event: CityBought(sellerIndex: seller));
   }
+
+  /// Puts the current player on a tile without walking there.
+  GameState jumpTo(int tileIndex) =>
+      _withPlayers({currentIndex: currentPlayer.copyWith(position: tileIndex)});
+
+  /// Does what the drawn card says. Moving goes straight to the tile, without
+  /// the START bonus.
+  GameState applyChanceCard() {
+    return switch (chanceCard) {
+      null => this,
+      CashWon(:final amount) => _changeCashByChance(amount),
+      CashLost(:final amount) => _changeCashByChance(-amount),
+      MoveToTile(:final tileIndex) => jumpTo(
+        tileIndex,
+      ).copyWith(event: const ChanceMove()),
+    };
+  }
+
+  GameState _changeCashByChance(int change) => _withPlayers({
+    currentIndex: currentPlayer.copyWith(cash: currentPlayer.cash + change),
+  }, event: ChanceCash(change));
 
   GameState upgradeCity(int tileIndex) {
     if (!canUpgrade(tileIndex)) return this;
@@ -293,13 +433,12 @@ class GameState {
     }, event: CityUpgraded(tileIndex));
   }
 
-  /// Pays the owner of the current city. A player who is short of cash pays
-  /// all they have.
+  /// Pays the owner of the current city in full, which can lead into debt.
   GameState payRent() {
     final player = currentPlayer;
     final owner = ownerOf(player.position);
     if (owner == null || owner == currentIndex) return this;
-    final amount = math.min(rentOf(player.position), player.cash);
+    final amount = rentOf(player.position);
     return _withPlayers({
       currentIndex: player.copyWith(cash: player.cash - amount),
       owner: players[owner].copyWith(cash: players[owner].cash + amount),
@@ -327,13 +466,15 @@ class GameState {
     ),
   }).endTurn();
 
-  /// Passes the turn on, or finishes the game when somebody has reached the
-  /// goal or the last round is over.
-  GameState endTurn() {
-    final next = (currentIndex + 1) % players.length;
-    final isRoundOver = next == 0;
-    final goal = setup.netWorthGoal;
-    if ((goal != null && players.any((player) => player.netWorth >= goal)) ||
+  /// Passes the turn on, or finishes the game when somebody is bankrupt or has
+  /// reached the goal, or the last round is over. With [rollsAgain] the current player has
+  /// another turn in the same round, unless they are in jail.
+  GameState endTurn({bool rollsAgain = false}) {
+    final staysOn = rollsAgain && !currentPlayer.isJailed;
+    final next = staysOn ? currentIndex : (currentIndex + 1) % players.length;
+    final isRoundOver = !staysOn && next == 0;
+    if (bankruptPlayer != null ||
+        isGoalReached ||
         (isRoundOver && round == setup.rounds)) {
       return copyWith(phase: TurnPhase.finished);
     }
@@ -344,6 +485,7 @@ class GameState {
       currentIndex: next,
       die: die,
       phase: players[next].isJailed ? TurnPhase.jailed : TurnPhase.ready,
+      event: staysOn ? const RollAgain() : null,
     );
   }
 }

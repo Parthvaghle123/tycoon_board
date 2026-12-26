@@ -49,6 +49,17 @@ void main() {
     expect(moods(tester), [FaceMood.sad, FaceMood.sad]);
   });
 
+  testWidgets('a bankrupt player loses, however much they own', (tester) async {
+    await pumpResult(tester, const [
+      // Worth $1,290 with London, Tokyo and New York.
+      GamePlayer(name: 'You', cash: -500, cities: {24: 1, 26: 1, 27: 0}),
+      GamePlayer(name: 'Robot', isAi: true, cash: 700),
+    ]);
+    expect(find.text('You lose!'), findsOneWidget);
+    expect(find.text(r'Your cash fell to -$500'), findsOneWidget);
+    expect(find.text('Lost'), findsOneWidget);
+  });
+
   testWidgets('a winner among people gets the trophy', (tester) async {
     await pumpResult(tester, const [
       GamePlayer(name: 'Player 1', cash: 700),
