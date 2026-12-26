@@ -15,6 +15,7 @@ import 'upgrade_badge.dart';
 
 /// The board in 3D: 28 raised tiles around the bank, with the players' pawns.
 /// Dragging sideways turns it all the way round; dragging up or down tilts it.
+/// Two fingers zoom, and while it is zoomed in, dragging moves it.
 class GameBoard extends StatefulWidget {
   const GameBoard({
     super.key,
@@ -49,7 +50,14 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
   late final _yaw = AnimationController.unbounded(vsync: this, value: -0.6);
   late final _tilt = AnimationController.unbounded(vsync: this, value: 0.25);
   late final _walk = AnimationController(vsync: this, value: 1);
-  late final _view = Listenable.merge([_yaw, _tilt, _walk]);
+  late final _zoom = AnimationController.unbounded(vsync: this, value: 1);
+
+  /// How far the zoomed board is moved, in pixels.
+  final _pan = ValueNotifier(Offset.zero);
+  late final _view = Listenable.merge([_yaw, _tilt, _walk, _zoom, _pan]);
+
+  double _zoomAtStart = 1;
+  bool _isPinch = false;
 
   /// Quarter turns of the board, so that the tiles can turn back to face the
   /// viewer.
@@ -91,6 +99,8 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
     _yaw.dispose();
     _tilt.dispose();
     _walk.dispose();
+    _zoom.dispose();
+    _pan.dispose();
     _quarters.dispose();
     super.dispose();
   }
@@ -106,22 +116,79 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
   }
 
   /// Back to the side with START, without unwinding whole turns.
-  void _resetView() => _moveTo(
-    yaw: (_yaw.value / (2 * math.pi)).round() * 2 * math.pi,
-    milliseconds: 500,
+  void _resetView() {
+    _moveTo(
+      yaw: (_yaw.value / (2 * math.pi)).round() * 2 * math.pi,
+      milliseconds: 500,
+    );
+    _unzoom();
+  }
+
+  /// The camera brings the board back to the middle on the way.
+  void _unzoom() => _zoom.animateTo(
+    1,
+    duration: const Duration(milliseconds: 400),
+    curve: Curves.easeOutCubic,
   );
 
-  void _onDrag(DragUpdateDetails details) {
-    _yaw.value -= details.delta.dx / widget.size * 2.4;
-    _tilt.value = (_tilt.value - details.delta.dy / widget.size * 1.8).clamp(
+  BoardCamera _camera() => BoardCamera(
+    yaw: _yaw.value,
+    tilt: _tilt.value,
+    zoom: _zoom.value,
+    pan: _pan.value,
+    view: Size.square(widget.size),
+  );
+
+  /// Also called when a finger is added or lifted.
+  void _onGestureStart(ScaleStartDetails details) {
+    _yaw.stop();
+    _tilt.stop();
+    _zoom.stop();
+    _pan.value = _camera().pan;
+    _zoomAtStart = _zoom.value;
+    _isPinch = details.pointerCount > 1;
+  }
+
+  void _onGestureUpdate(ScaleUpdateDetails details) {
+    if (_isPinch || _zoom.value > 1) {
+      _zoomAndMove(details);
+    } else {
+      _turn(details.focalPointDelta);
+    }
+  }
+
+  void _onGestureEnd(ScaleEndDetails details) {
+    // Nearly the usual size is meant to be the usual size.
+    if (_isPinch && (_zoom.value - 1).abs() < 0.08) _unzoom();
+    if (!_isPinch && _zoom.value <= 1) _spinOn(details.velocity);
+  }
+
+  /// Keeps what is between the fingers there.
+  void _zoomAndMove(ScaleUpdateDetails details) {
+    final zoom = (_zoomAtStart * details.scale).clamp(
+      BoardCamera.minZoom,
+      BoardCamera.maxZoom,
+    );
+    final focus =
+        details.localFocalPoint - Size.square(widget.size).center(Offset.zero);
+    final before = focus - details.focalPointDelta;
+    final pan = focus - (before - _pan.value) * (zoom / _zoom.value);
+    _zoom.value = zoom;
+    _pan.value = pan;
+    _pan.value = _camera().pan;
+  }
+
+  void _turn(Offset delta) {
+    _yaw.value -= delta.dx / widget.size * 2.4;
+    _tilt.value = (_tilt.value - delta.dy / widget.size * 1.8).clamp(
       BoardCamera.minTilt,
       BoardCamera.maxTilt,
     );
   }
 
   /// Lets the board spin on for a moment.
-  void _onDragEnd(DragEndDetails details) {
-    final speed = -details.velocity.pixelsPerSecond.dx / widget.size * 2.4;
+  void _spinOn(Velocity velocity) {
+    final speed = -velocity.pixelsPerSecond.dx / widget.size * 2.4;
     if (speed.abs() < 0.3) return;
     _yaw.animateWith(
       FrictionSimulation(
@@ -221,16 +288,13 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
       child: RawGestureDetector(
         behavior: HitTestBehavior.opaque,
         gestures: {
-          PanGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
-                PanGestureRecognizer.new,
+          _BoardGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<_BoardGestureRecognizer>(
+                _BoardGestureRecognizer.new,
                 (recognizer) => recognizer
-                  ..onStart = ((_) {
-                    _yaw.stop();
-                    _tilt.stop();
-                  })
-                  ..onUpdate = _onDrag
-                  ..onEnd = _onDragEnd
+                  ..onStart = _onGestureStart
+                  ..onUpdate = _onGestureUpdate
+                  ..onEnd = _onGestureEnd
                   // Pans need twice this distance. Halved, they win from the
                   // scrolling of the page on small screens.
                   ..gestureSettings = DeviceGestureSettings(
@@ -243,12 +307,8 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
           // The tops of the tiles do not change while the board moves.
           child: RepaintBoundary(child: _buildTiles()),
           builder: (context, tops) {
-            final camera = BoardCamera(
-              yaw: _yaw.value,
-              tilt: _tilt.value,
-              view: Size.square(size),
-            );
-            return Stack(
+            final camera = _camera();
+            final board = Stack(
               clipBehavior: Clip.none,
               children: [
                 Positioned.fill(
@@ -281,6 +341,17 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
                 ),
                 for (final index in upgradeable)
                   _buildUpgradeBadge(index, camera),
+              ],
+            );
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Zoomed in, it must not cover the rest of the page.
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: camera.zoom > 1 ? Clip.antiAlias : Clip.none,
+                  child: board,
+                ),
                 if (game.event is StartBonusPaid)
                   Positioned.fill(
                     child: IgnorePointer(
@@ -335,7 +406,9 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
   bool get _isTurned =>
       !_yaw.isAnimating &&
       !_tilt.isAnimating &&
-      (math.sin(_yaw.value / 2).abs() > 0.01 ||
+      !_zoom.isAnimating &&
+      ((_zoom.value - 1).abs() > 0.01 ||
+          math.sin(_yaw.value / 2).abs() > 0.01 ||
           (_tilt.value - _defaultTilt).abs() > 0.01);
 
   Widget _buildResetButton() => Positioned(
@@ -392,5 +465,16 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
         ],
       ),
     );
+  }
+}
+
+/// Takes two fingers at once, before they scroll the page or tap a tile.
+class _BoardGestureRecognizer extends ScaleGestureRecognizer {
+  @override
+  void handleEvent(PointerEvent event) {
+    super.handleEvent(event);
+    if (event is PointerDownEvent && pointerCount > 1) {
+      resolve(GestureDisposition.accepted);
+    }
   }
 }

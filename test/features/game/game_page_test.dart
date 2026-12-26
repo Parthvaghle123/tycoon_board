@@ -254,6 +254,61 @@ void main() {
       expect(find.byTooltip('Reset view'), findsNothing);
     });
 
+    for (final screen in const [Size(400, 860), Size(320, 480)]) {
+      testWidgets('zooms with two fingers at $screen', (tester) async {
+        tester.view
+          ..physicalSize = screen
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await openGame(tester, QuickPlayMode.twoPlayers);
+        await passTime(tester, const Duration(milliseconds: 1500));
+        final board = tester.getRect(find.byType(GameBoard));
+        final before = cornersOf(tester);
+        double width() => cornersOf(tester)[3].dx - cornersOf(tester)[0].dx;
+        final usual = width();
+
+        Future<void> pinch(double from, double to) async {
+          final a = await tester.startGesture(board.center - Offset(0, from));
+          final b = await tester.startGesture(board.center + Offset(0, from));
+          for (var i = 1; i <= 10; i++) {
+            final step = Offset(0, (to - from) / 10);
+            await a.moveBy(-step);
+            await b.moveBy(step);
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          await a.up();
+          await b.up();
+          await passTime(tester, const Duration(seconds: 1));
+        }
+
+        await pinch(40, 80);
+        expect(width(), closeTo(usual * 2, usual * 0.1));
+        expect(tester.getRect(find.byType(GameBoard)), board);
+        expect(find.byType(CityDetailsDialog), findsNothing);
+
+        // One finger now moves the board, no further than its edge.
+        final zoomed = width();
+        final start = cornersOf(tester)[0];
+        await tester.dragFrom(board.center, const Offset(60, -30));
+        await tester.pump();
+        expect(width(), closeTo(zoomed, 0.1));
+        expect(cornersOf(tester)[0].dx, greaterThan(start.dx + 30));
+        await tester.dragFrom(board.center, const Offset(2000, 0));
+        await tester.pump();
+        expect(cornersOf(tester)[0].dx, lessThan(board.center.dx));
+
+        await tester.tap(find.byTooltip('Reset view'));
+        await passTime(tester, const Duration(seconds: 1));
+        for (final (index, corner) in cornersOf(tester).indexed) {
+          expect((corner - before[index]).distance, lessThan(1));
+        }
+        expect(find.byTooltip('Reset view'), findsNothing);
+
+        await pinch(100, 80);
+        expect(width(), closeTo(usual * 0.8, usual * 0.05));
+      });
+    }
+
     testWidgets('tilts, also where the page can scroll', (tester) async {
       tester.view
         ..physicalSize = const Size(320, 480)

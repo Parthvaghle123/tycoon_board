@@ -7,25 +7,41 @@ import 'package:material_ui/material_ui.dart';
 /// is 1 wide.
 typedef Point3 = (double x, double y, double z);
 
-/// Looks at the board in perspective, from any side, and shows it as large as
-/// fits in [view].
+/// Looks at the board in perspective, from any side. At a [zoom] of 1 it shows
+/// the board as large as fits in the view.
 class BoardCamera {
-  BoardCamera({required this.yaw, required this.tilt, required Size view})
-    : _cosYaw = math.cos(yaw),
-      _sinYaw = math.sin(yaw),
-      _cosTilt = math.cos(tilt),
-      _sinTilt = math.sin(tilt) {
+  BoardCamera({
+    required this.yaw,
+    required this.tilt,
+    required Size view,
+    this.zoom = 1,
+    Offset pan = Offset.zero,
+  }) : _cosYaw = math.cos(yaw),
+       _sinYaw = math.sin(yaw),
+       _cosTilt = math.cos(tilt),
+       _sinTilt = math.sin(tilt) {
     var bounds = Rect.fromPoints(_projectRaw(_extent.first), Offset.zero);
     for (final point in _extent) {
       final at = _projectRaw(point);
       bounds = bounds.expandToInclude(Rect.fromPoints(at, at));
     }
-    _scale = math.min(view.width / bounds.width, view.height / bounds.height);
-    _origin = view.center(Offset.zero) - bounds.center * _scale;
+    _scale =
+        math.min(view.width / bounds.width, view.height / bounds.height) * zoom;
+
+    // Only as far as the edges of the board, and a little further.
+    double limit(double board, double view) =>
+        math.max((board * _scale - view) / 2, 0) +
+        view * 0.1 * (zoom - 1).clamp(0, 1);
+    final across = limit(bounds.width, view.width);
+    final down = limit(bounds.height, view.height);
+    this.pan = Offset(pan.dx.clamp(-across, across), pan.dy.clamp(-down, down));
+    _origin = view.center(this.pan) - bounds.center * _scale;
   }
 
   static const minTilt = 0.12;
   static const maxTilt = 1.0;
+  static const minZoom = 0.7;
+  static const maxZoom = 3.0;
 
   /// From the eye to the centre of the board.
   static const _distance = 2.6;
@@ -42,6 +58,11 @@ class BoardCamera {
 
   /// 0 looks straight down on the board.
   final double tilt;
+
+  final double zoom;
+
+  /// How far the board is moved, in pixels, kept within reach of the view.
+  late final Offset pan;
 
   final double _cosYaw;
   final double _sinYaw;
