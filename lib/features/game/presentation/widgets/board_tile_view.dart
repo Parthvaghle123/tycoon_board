@@ -33,6 +33,16 @@ class BoardTileView extends StatelessWidget {
   final int rent;
   final VoidCallback? onTap;
 
+  /// Main colour of a tile, which its sides on the board have too.
+  static Color colorOf(BoardTile tile, int? ownerIndex) {
+    if (ownerIndex != null) return playerColors[ownerIndex].$2;
+    return switch (tile.type) {
+      TileType.city => cityGroupColors[tile.group]!.$2,
+      _ when tile.type.isCorner => const Color(0xFFF7F9FD),
+      _ => const Color(0xFFE6F1FA),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
@@ -52,7 +62,10 @@ class BoardTileView extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * 0.1),
         child: switch (tile.type) {
           TileType.city => _buildCity(),
-          _ when tile.type.isCorner => _buildCorner(),
+          _ when tile.type.isCorner => ColoredBox(
+            color: colorOf(tile, null),
+            child: _buildCorner(),
+          ),
           _ => _buildUtility(),
         },
       ),
@@ -60,7 +73,7 @@ class BoardTileView extends StatelessWidget {
   }
 
   Widget _buildCity() {
-    final (light, dark) = cityGroupColors[tile.group]!;
+    final light = cityGroupColors[tile.group]!.$1;
     final owner = ownerIndex;
     final name = _label(
       tile.name.toUpperCase().replaceAll(' ', '\n'),
@@ -90,7 +103,7 @@ class BoardTileView extends StatelessWidget {
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: owner == null ? dark : playerColors[owner].$2,
+                  color: colorOf(tile, owner),
                   border: owner == null
                       ? null
                       : Border(
@@ -146,9 +159,7 @@ class BoardTileView extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          color: owner == null
-              ? const Color(0xFFE6F1FA)
-              : playerColors[owner].$2,
+          color: colorOf(tile, owner),
           child: Column(
             children: [
               Expanded(
@@ -204,29 +215,25 @@ class BoardTileView extends StatelessWidget {
       );
     }
 
+    final name = Container(
+      width: double.infinity,
+      height: size * 0.3,
+      margin: EdgeInsets.symmetric(horizontal: size * 0.05),
+      decoration: BoxDecoration(
+        color: const Color(0xFF7C8AA5),
+        borderRadius: BorderRadius.circular(size),
+      ),
+      child: _label(tile.name.toUpperCase(), Colors.white, 0.2),
+    );
+    if (tile.type == TileType.start) return Center(child: name);
+
     return Column(
       children: [
         Expanded(
-          flex: 62,
           child: _TileIcon(type: tile.type, size: size),
         ),
-        Expanded(
-          flex: 38,
-          child: Container(
-            width: double.infinity,
-            margin: EdgeInsets.fromLTRB(
-              size * 0.05,
-              0,
-              size * 0.05,
-              size * 0.08,
-            ),
-            decoration: BoxDecoration(
-              color: const Color(0xFF7C8AA5),
-              borderRadius: BorderRadius.circular(size),
-            ),
-            child: _label(tile.name.toUpperCase(), Colors.white, 0.2),
-          ),
-        ),
+        name,
+        SizedBox(height: size * 0.08),
       ],
     );
   }
@@ -260,8 +267,6 @@ class _TileIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (type == TileType.start) return _buildStartDiscs();
-
     final (icon, light, dark) = switch (type) {
       TileType.harbor => (
         utilityIcons[TileType.harbor]!,
@@ -314,30 +319,6 @@ class _TileIcon extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildStartDiscs() {
-    Widget disc(Color color) => Container(
-      width: size * 0.36,
-      height: size * 0.36,
-      margin: EdgeInsets.all(size * 0.03),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color,
-        border: Border.all(color: const Color(0xFFEFF2F8), width: size * 0.06),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFA9B4C8),
-            offset: Offset(0, size * 0.05),
-          ),
-        ],
-      ),
-    );
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [disc(const Color(0xFFEA3E2B)), disc(const Color(0xFFF58A3C))],
     );
   }
 }

@@ -1,14 +1,20 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/widgets/player_pawn.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../domain/board_tile.dart';
 import '../../domain/game_state.dart';
-import 'bank_painter.dart';
+import 'board_camera.dart';
+import 'board_painters.dart';
 import 'board_tile_view.dart';
 import 'start_bonus_badge.dart';
 
-/// The square board: 28 tiles around the bank, with the players' pawns.
-class GameBoard extends StatelessWidget {
+/// The board in 3D: 28 raised tiles around the bank, with the players' pawns.
+/// Dragging sideways turns it all the way round; dragging up or down tilts it.
+class GameBoard extends StatefulWidget {
   const GameBoard({
     super.key,
     required this.game,
@@ -16,20 +22,115 @@ class GameBoard extends StatelessWidget {
     required this.onCityTap,
   });
 
-  static const _tilesPerSide = 8;
-  static const _padding = 5.0;
-  static const _gap = 1.5;
-  static const _edge = 6.0;
-
   final GameState game;
+
+  /// Width and height of the space for the board.
+  final double size;
 
   /// Called with the index of the tapped city.
   final ValueChanged<int> onCityTap;
 
-  /// Width of the board. Its 3D edge adds [_edge] to the height.
-  final double size;
+  @override
+  State<GameBoard> createState() => _GameBoardState();
+}
 
-  double get _cell => (size - _padding * 2) / _tilesPerSide;
+class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
+  // Sizes on the board, which is 1 wide.
+  static const _tilesPerSide = 8;
+  static const _padding = 0.016;
+  static const _cell = (1 - _padding * 2) / _tilesPerSide;
+  static const _tileWidth = _cell - 0.008;
+  static const _tileHeight = 0.024;
+  static const _centerWidth = 1 - (_padding + _cell) * 2 - 0.02;
+
+  static const _defaultTilt = 0.58;
+
+  late final _yaw = AnimationController.unbounded(vsync: this, value: -0.6);
+  late final _tilt = AnimationController.unbounded(vsync: this, value: 0.25);
+  late final _walk = AnimationController(vsync: this, value: 1);
+  late final _view = Listenable.merge([_yaw, _tilt, _walk]);
+
+  /// Quarter turns of the board, so that the tiles can turn back to face the
+  /// viewer.
+  final _quarters = ValueNotifier(0);
+
+  /// Where the pawns come from and where they are going.
+  late List<Offset> _from = _pawnTargets();
+  late List<Offset> _to = _from;
+
+  @override
+  void initState() {
+    super.initState();
+    _yaw.addListener(
+      () => _quarters.value = (_yaw.value / (math.pi / 2)).round(),
+    );
+    // Swings into place, which shows that the board can turn.
+    _moveTo(yaw: 0, milliseconds: 1100);
+  }
+
+  @override
+  void didUpdateWidget(GameBoard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final targets = _pawnTargets();
+    var longest = 0.0;
+    for (var i = 0; i < targets.length; i++) {
+      longest = math.max(longest, (targets[i] - _to[i]).distance);
+    }
+    if (longest == 0) return;
+    _from = [for (var i = 0; i < targets.length; i++) _pawnAt(i)];
+    _to = targets;
+    _walk
+      // A step has to end before the next one; "?" sends pawns further.
+      ..duration = Duration(milliseconds: longest > _cell * 1.5 ? 550 : 200)
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _yaw.dispose();
+    _tilt.dispose();
+    _walk.dispose();
+    _quarters.dispose();
+    super.dispose();
+  }
+
+  void _moveTo({required double yaw, required int milliseconds}) {
+    final duration = Duration(milliseconds: milliseconds);
+    _yaw.animateTo(yaw, duration: duration, curve: Curves.easeOutCubic);
+    _tilt.animateTo(
+      _defaultTilt,
+      duration: duration,
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// Back to the side with START, without unwinding whole turns.
+  void _resetView() => _moveTo(
+    yaw: (_yaw.value / (2 * math.pi)).round() * 2 * math.pi,
+    milliseconds: 500,
+  );
+
+  void _onDrag(DragUpdateDetails details) {
+    _yaw.value -= details.delta.dx / widget.size * 2.4;
+    _tilt.value = (_tilt.value - details.delta.dy / widget.size * 1.8).clamp(
+      BoardCamera.minTilt,
+      BoardCamera.maxTilt,
+    );
+  }
+
+  /// Lets the board spin on for a moment.
+  void _onDragEnd(DragEndDetails details) {
+    final speed = -details.velocity.pixelsPerSecond.dx / widget.size * 2.4;
+    if (speed.abs() < 0.3) return;
+    _yaw.animateWith(
+      FrictionSimulation(
+        0.03,
+        _yaw.value,
+        speed.clamp(-9, 9),
+        tolerance: const Tolerance(velocity: 0.02, distance: 0.002),
+      ),
+    );
+  }
 
   /// Column and row of a tile; the path runs clockwise from the bottom left.
   static (int, int) _cellOf(int index) {
@@ -43,67 +144,210 @@ class GameBoard extends StatelessWidget {
     };
   }
 
-  Offset _topLeftOf(int index) {
+  static Offset _centerOf(int index) {
     final (column, row) = _cellOf(index);
-    return Offset(_padding + column * _cell, _padding + row * _cell);
+    double at(int cell) => _padding + (cell + 0.5) * _cell - 0.5;
+    return Offset(at(column), at(row));
   }
+
+  List<int> _sharing(int playerIndex) {
+    final players = widget.game.players;
+    return [
+      for (final (index, player) in players.indexed)
+        if (player.position == players[playerIndex].position) index,
+    ];
+  }
+
+  /// Pawns on the same tile stand in a 2 x 2 group.
+  List<Offset> _pawnTargets() => [
+    for (final (index, player) in widget.game.players.indexed)
+      switch (_sharing(index)) {
+        [_] => _centerOf(player.position) + const Offset(0, _cell * 0.12),
+        final sharing => switch (sharing.indexOf(index)) {
+          final slot =>
+            _centerOf(player.position) +
+                Offset(
+                  _cell * (slot.isEven ? -0.23 : 0.23),
+                  _cell * (slot < 2 && sharing.length > 2 ? -0.16 : 0.24),
+                ),
+        },
+      },
+  ];
+
+  Offset _pawnAt(int index) => Offset.lerp(
+    _from[index],
+    _to[index],
+    Curves.easeInOut.transform(_walk.value),
+  )!;
+
+  List<PawnPlace> _pawns() => [
+    for (var i = 0; i < _to.length; i++)
+      (
+        playerIndex: i,
+        at: _pawnAt(i),
+        // Moving pawns hop; a pawn that only makes room does so too, lower.
+        lift:
+            math.sin(_walk.value * math.pi) *
+            math.min((_to[i] - _from[i]).distance * 0.4, 0.09),
+        height: _cell * (_sharing(i).length == 1 ? 0.92 : 0.74),
+      ),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      margin: const EdgeInsets.only(bottom: _edge),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF7F9FD),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          const BoxShadow(color: Color(0x805C7CFF), blurRadius: 34),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
-            blurRadius: 18,
-            offset: const Offset(0, 14),
-          ),
-          const BoxShadow(color: Color(0xFF93A1BB), offset: Offset(0, _edge)),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            left: _padding + _cell + 5,
-            top: _padding + _cell + 5,
-            right: _padding + _cell + 5,
-            bottom: _padding + _cell + 5,
-            child: const _Center(),
-          ),
-          for (final (index, tile) in boardTiles.indexed)
-            Positioned(
-              left: _topLeftOf(index).dx + _gap / 2,
-              top: _topLeftOf(index).dy + _gap / 2,
-              child: BoardTileView(
-                tile: tile,
-                size: _cell - _gap,
-                isHighlighted: game.currentPlayer.position == index,
-                ownerIndex: game.ownerOf(index),
-                level: game.levelOf(index),
-                rent: game.rentOf(index),
-                onTap: () => onCityTap(index),
+    final game = widget.game;
+    final size = widget.size;
+    final touchSlop =
+        MediaQuery.maybeGestureSettingsOf(context)?.touchSlop ?? kTouchSlop;
+    final tiles = [
+      for (final (index, tile) in boardTiles.indexed)
+        (
+          center: _centerOf(index),
+          color: BoardTileView.colorOf(tile, game.ownerOf(index)),
+        ),
+    ];
+
+    return SizedBox.square(
+      dimension: size,
+      child: RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          PanGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
+                PanGestureRecognizer.new,
+                (recognizer) => recognizer
+                  ..onStart = ((_) {
+                    _yaw.stop();
+                    _tilt.stop();
+                  })
+                  ..onUpdate = _onDrag
+                  ..onEnd = _onDragEnd
+                  // Pans need twice this distance. Halved, they win from the
+                  // scrolling of the page on small screens.
+                  ..gestureSettings = DeviceGestureSettings(
+                    touchSlop: touchSlop / 2,
+                  ),
               ),
-            ),
-          for (var i = 0; i < game.players.length; i++) _buildPawn(i),
-          if (game.event is StartBonusPaid)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Padding(
-                  padding: EdgeInsets.all(_cell + _padding * 2),
-                  child: Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: StartBonusBadge(
-                        playerName: game.currentPlayer.name,
+        },
+        child: AnimatedBuilder(
+          animation: _view,
+          // The tops of the tiles do not change while the board moves.
+          child: RepaintBoundary(child: _buildTiles()),
+          builder: (context, tops) {
+            final camera = BoardCamera(
+              yaw: _yaw.value,
+              tilt: _tilt.value,
+              view: Size.square(size),
+            );
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: BoardBasePainter(
+                      camera: camera,
+                      tiles: tiles,
+                      tileWidth: _tileWidth,
+                      tileHeight: _tileHeight,
+                      centerWidth: _centerWidth,
+                    ),
+                  ),
+                ),
+                Transform(
+                  transform: camera.surface(size, _tileHeight),
+                  child: tops,
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: BoardPiecesPainter(
+                        camera: camera,
+                        pawns: _pawns(),
+                        tileHeight: _tileHeight,
                       ),
                     ),
                   ),
+                ),
+                if (game.event is StartBonusPaid)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Padding(
+                        padding: EdgeInsets.all(size * 0.15),
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: StartBonusBadge(
+                              playerName: game.currentPlayer.name,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_isTurned) _buildResetButton(),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Whether the player has moved the board out of its usual place.
+  bool get _isTurned =>
+      !_yaw.isAnimating &&
+      !_tilt.isAnimating &&
+      (math.sin(_yaw.value / 2).abs() > 0.01 ||
+          (_tilt.value - _defaultTilt).abs() > 0.01);
+
+  Widget _buildResetButton() => Positioned(
+    top: 0,
+    right: 0,
+    child: IconButton(
+      tooltip: 'Reset view',
+      onPressed: _resetView,
+      style: IconButton.styleFrom(
+        backgroundColor: AppColors.surface,
+        foregroundColor: Colors.white,
+        side: const BorderSide(color: AppColors.buttonRim, width: 2),
+        fixedSize: const Size.square(36),
+        padding: EdgeInsets.zero,
+        iconSize: 22,
+      ),
+      icon: const Icon(Icons.threed_rotation_rounded),
+    ),
+  );
+
+  Widget _buildTiles() {
+    final game = widget.game;
+    final size = widget.size;
+
+    return SizedBox.square(
+      dimension: size,
+      child: Stack(
+        children: [
+          for (final (index, tile) in boardTiles.indexed)
+            Positioned.fromRect(
+              rect: Rect.fromCircle(
+                center: (_centerOf(index) + const Offset(0.5, 0.5)) * size,
+                radius: _tileWidth * size / 2,
+              ),
+              child: ValueListenableBuilder(
+                valueListenable: _quarters,
+                builder: (context, quarters, child) => AnimatedRotation(
+                  turns: -quarters / 4,
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeInOut,
+                  child: child,
+                ),
+                child: BoardTileView(
+                  tile: tile,
+                  size: _tileWidth * size,
+                  isHighlighted: game.currentPlayer.position == index,
+                  ownerIndex: game.ownerOf(index),
+                  level: game.levelOf(index),
+                  rent: game.rentOf(index),
+                  onTap: () => widget.onCityTap(index),
                 ),
               ),
             ),
@@ -111,56 +355,4 @@ class GameBoard extends StatelessWidget {
       ),
     );
   }
-
-  Widget _buildPawn(int playerIndex) {
-    final position = game.players[playerIndex].position;
-    final sharing = [
-      for (final (index, player) in game.players.indexed)
-        if (player.position == position) index,
-    ];
-
-    // Pawns on the same tile are smaller and stand in a 2 x 2 group.
-    final isAlone = sharing.length == 1;
-    final height = _cell * (isAlone ? 0.86 : 0.62);
-    final width = height * 0.58;
-    final slot = sharing.indexOf(playerIndex);
-    final offset = isAlone
-        ? Offset((_cell - width) / 2, -_cell * 0.02)
-        : Offset(
-            _cell * (slot.isEven ? 0.3 : 0.7) - width / 2,
-            _cell * (slot < 2 ? -0.06 : 0.36),
-          );
-    final target = _topLeftOf(position) + offset;
-
-    return AnimatedPositioned(
-      key: ValueKey('pawn-$playerIndex'),
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeInOut,
-      left: target.dx,
-      top: target.dy,
-      child: IgnorePointer(
-        child: PlayerPawn(playerIndex: playerIndex, height: height),
-      ),
-    );
-  }
-}
-
-class _Center extends StatelessWidget {
-  const _Center();
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(10),
-      gradient: const RadialGradient(
-        radius: 0.8,
-        colors: [Color(0xFFC9DFF0), Color(0xFFA3C3DD)],
-      ),
-      border: Border.all(color: const Color(0xFF93B4D0)),
-    ),
-    child: const Padding(
-      padding: EdgeInsets.all(8),
-      child: CustomPaint(painter: BankPainter()),
-    ),
-  );
 }

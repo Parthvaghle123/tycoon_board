@@ -12,7 +12,7 @@ enum PlayerPanelLayout {
   compact(66),
 
   /// Pawn beside the text, for two players.
-  wide(104),
+  wide(112),
 
   /// Pawn above the text, for three or four players.
   tall(142);
@@ -22,8 +22,9 @@ enum PlayerPanelLayout {
   final double height;
 }
 
-/// A player's pawn, name, cash, total value and progress towards the goal. Lit
-/// up while it is their turn.
+/// A player's card: their name and time on a strip in their colour, and below it
+/// their pawn, cash, total value and progress towards the goal. Lit up while it
+/// is their turn.
 class PlayerPanel extends StatelessWidget {
   const PlayerPanel({
     super.key,
@@ -36,6 +37,7 @@ class PlayerPanel extends StatelessWidget {
   });
 
   static const _edge = 5.0;
+  static const _rim = 2.5;
 
   final GamePlayer player;
   final int playerIndex;
@@ -48,176 +50,236 @@ class PlayerPanel extends StatelessWidget {
   /// Time this player has for their turn.
   final int secondsLeft;
 
+  bool get _isCompact => layout == PlayerPanelLayout.compact;
+  bool get _isWide => layout == PlayerPanelLayout.wide;
+
   @override
   Widget build(BuildContext context) {
+    final (light, dark) = playerColors[playerIndex];
+    final radius = _isCompact ? 14.0 : 20.0;
+
     return Semantics(
       selected: isCurrent,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          _buildCard(context),
-          Positioned(
-            top: -10,
-            right: 10,
-            child: player.isJailed
-                ? PanelBadge(
-                    icon: Icons.lock_rounded,
-                    text: '${player.jailTurns}',
-                    color: const Color(0xFF39415F),
-                    semanticLabel: 'In jail, ${player.jailTurns} turns left',
-                  )
-                : PanelBadge(
-                    icon: Icons.timer_rounded,
-                    text: '${secondsLeft}s',
-                    color: isCurrent
-                        ? clockColor(secondsLeft)
-                        : const Color(0xFF39415F),
-                    semanticLabel: '$secondsLeft seconds left',
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        height: layout.height - _edge,
+        margin: const EdgeInsets.only(bottom: _edge),
+        padding: const EdgeInsets.all(_rim),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          color: isCurrent
+              ? AppColors.buttonRim
+              : Color.lerp(AppColors.divider, dark, 0.35),
+          boxShadow: [
+            BoxShadow(
+              color: light.withValues(alpha: isCurrent ? 0.6 : 0),
+              blurRadius: 18,
+            ),
+            BoxShadow(
+              color: isCurrent
+                  ? AppColors.buttonEdge
+                  : Color.lerp(AppColors.navyDeep, dark, 0.25)!,
+              offset: const Offset(0, _edge),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius - _rim),
+          child: DecoratedBox(
+            // Dark for every player, so that the amounts are easy to read.
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color.lerp(AppColors.surface, dark, isCurrent ? 0.22 : 0.08)!,
+                  AppColors.navy,
+                ],
+              ),
+            ),
+            child: Column(
+              children: [
+                _buildHeader(context, light, dark),
+                Expanded(
+                  child: Padding(
+                    padding: _isCompact
+                        ? const EdgeInsets.symmetric(horizontal: 4, vertical: 2)
+                        : const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                    child: _buildBody(context),
                   ),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildCard(BuildContext context) {
-    final (light, dark) = playerColors[playerIndex];
+  Widget _buildHeader(BuildContext context, Color light, Color dark) {
+    final style = Theme.of(context).textTheme.titleSmall;
+    // Dimmed while others play.
+    Color tone(Color color) =>
+        isCurrent ? color : Color.lerp(color, AppColors.navy, 0.45)!;
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      height: layout.height - _edge,
-      margin: const EdgeInsets.only(bottom: _edge),
-      padding: EdgeInsets.all(layout == PlayerPanelLayout.compact ? 4 : 8),
+    return Container(
+      height: _isWide ? 30 : (_isCompact ? 19 : 25),
+      padding: EdgeInsets.symmetric(horizontal: _isWide ? 9 : 5),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: isCurrent
-              ? [
-                  Color.lerp(dark, light, 0.25)!,
-                  Color.lerp(dark, AppColors.navy, 0.35)!,
-                ]
-              : [
-                  Color.lerp(AppColors.surface, dark, 0.3)!,
-                  Color.lerp(AppColors.surface, dark, 0.1)!,
-                ],
+          colors: [tone(Color.lerp(light, dark, 0.45)!), tone(dark)],
         ),
-        border: Border.all(
-          color: isCurrent
-              ? AppColors.buttonRim
-              : Color.lerp(AppColors.divider, light, 0.3)!,
-          width: 2.5,
+        border: const Border(
+          bottom: BorderSide(color: Color(0x40000000), width: 1.5),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: light.withValues(alpha: isCurrent ? 0.5 : 0),
-            blurRadius: 18,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                player.name,
+                style: style?.copyWith(
+                  fontSize: _isWide ? 17 : 13,
+                  height: 1.1,
+                  color: Colors.white,
+                  shadows: const [
+                    Shadow(color: Color(0x99000000), offset: Offset(0, 1.5)),
+                  ],
+                ),
+              ),
+            ),
           ),
-          BoxShadow(
-            color: isCurrent
-                ? AppColors.buttonEdge
-                : Color.lerp(AppColors.navyDeep, dark, 0.3)!,
-            offset: const Offset(0, _edge),
-          ),
+          const SizedBox(width: 4),
+          _buildPill(style),
         ],
       ),
-      child: switch (layout) {
-        PlayerPanelLayout.compact => FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            children: [
-              PlayerPawn(playerIndex: playerIndex, height: 42),
-              const SizedBox(width: 6),
-              _buildText(context, CrossAxisAlignment.start),
-            ],
-          ),
-        ),
-        PlayerPanelLayout.wide => Row(
-          children: [
-            _buildAvatar(62),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: _buildText(
-                        context,
-                        CrossAxisAlignment.start,
-                        scale: 1.2,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  _buildProgress(),
-                ],
-              ),
-            ),
-          ],
-        ),
-        PlayerPanelLayout.tall => Column(
-          children: [
-            _buildAvatar(56),
-            const SizedBox(height: 4),
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: _buildText(context, CrossAxisAlignment.center),
-              ),
-            ),
-            const SizedBox(height: 4),
-            _buildProgress(),
-          ],
-        ),
-      },
     );
   }
 
-  Widget _buildText(
-    BuildContext context,
-    CrossAxisAlignment alignment, {
-    double scale = 1,
-  }) {
-    final style = Theme.of(context).textTheme.titleSmall;
-    final cash = Text(
-      formatMoney(player.cash),
-      semanticsLabel: 'Cash ${formatMoney(player.cash)}',
-      style: style?.copyWith(
-        fontSize: 17 * scale,
-        height: 1.2,
-        color: player.cash < 0 ? const Color(0xFFFFB3AB) : AppColors.buttonRim,
+  /// The time for the turn, or how many turns are left in jail.
+  Widget _buildPill(TextStyle? style) {
+    final isJailed = player.isJailed;
+    final size = _isWide ? 14.0 : 11.0;
+
+    return Semantics(
+      label: isJailed
+          ? 'In jail, ${player.jailTurns} turns left'
+          : '$secondsLeft seconds left',
+      excludeSemantics: true,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: _isWide ? 7 : 4,
+          vertical: _isWide ? 2 : 1,
+        ),
+        decoration: BoxDecoration(
+          color: isCurrent && !isJailed
+              ? clockColor(secondsLeft)
+              : const Color(0x8C060A20),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isCurrent ? Colors.white : const Color(0x40FFFFFF),
+            width: isCurrent ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isJailed || _isWide) ...[
+              Icon(
+                isJailed ? Icons.lock_rounded : Icons.timer_rounded,
+                size: size,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 3),
+            ],
+            Text(
+              isJailed ? '${player.jailTurns}' : '${secondsLeft}s',
+              textScaler: TextScaler.noScaling,
+              style: style?.copyWith(
+                fontSize: size,
+                height: 1.2,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
       ),
     );
-    final total = Text(
-      '/ ${formatMoney(player.netWorth)}',
-      semanticsLabel: 'Total value ${formatMoney(player.netWorth)}',
-      style: style?.copyWith(fontSize: 14 * scale, height: 1.2),
-    );
+  }
 
+  Widget _buildBody(BuildContext context) => switch (layout) {
+    PlayerPanelLayout.compact => Row(
+      children: [
+        PlayerPawn(playerIndex: playerIndex, height: 30),
+        const SizedBox(width: 3),
+        Expanded(child: _fit(_buildAmounts(context))),
+      ],
+    ),
+    PlayerPanelLayout.wide => Row(
+      children: [
+        _buildAvatar(56),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Flexible(child: _fit(_buildAmounts(context))),
+              if (goal != null) const SizedBox(height: 5),
+              _buildProgress(),
+            ],
+          ),
+        ),
+      ],
+    ),
+    PlayerPanelLayout.tall => Column(
+      children: [
+        _buildAvatar(44),
+        const SizedBox(height: 2),
+        Expanded(child: _fit(_buildAmounts(context), Alignment.center)),
+        if (goal != null) const SizedBox(height: 3),
+        _buildProgress(),
+      ],
+    ),
+  };
+
+  Widget _fit(Widget child, [Alignment alignment = Alignment.centerLeft]) =>
+      FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child);
+
+  /// Cash, and below it the total value.
+  Widget _buildAmounts(BuildContext context) {
+    final style = Theme.of(context).textTheme.titleSmall;
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: alignment,
+      crossAxisAlignment: layout == PlayerPanelLayout.tall
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       children: [
         Text(
-          player.name,
-          style: style?.copyWith(fontSize: 15 * scale, height: 1.2),
+          formatMoney(player.cash),
+          semanticsLabel: 'Cash ${formatMoney(player.cash)}',
+          style: style?.copyWith(
+            fontSize: _isWide ? 23 : 18,
+            height: 1.1,
+            color: player.cash < 0
+                ? const Color(0xFFFF9A90)
+                : AppColors.buttonRim,
+          ),
         ),
-        // Only two players leave enough width for both on one line.
-        if (layout == PlayerPanelLayout.wide)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [cash, const SizedBox(width: 4), total],
-          )
-        else ...[
-          cash,
-          total,
-        ],
+        Text(
+          '/ ${formatMoney(player.netWorth)}',
+          semanticsLabel: 'Total value ${formatMoney(player.netWorth)}',
+          style: style?.copyWith(
+            fontSize: _isWide ? 15 : 13,
+            height: 1.15,
+            color: Colors.white,
+          ),
+        ),
       ],
     );
   }
@@ -243,7 +305,7 @@ class PlayerPanel extends StatelessWidget {
           // Empties as the player's time runs out.
           CircularProgressIndicator(
             value: isCurrent ? secondsLeft / GameState.turnSeconds : 1,
-            strokeWidth: 4.5,
+            strokeWidth: 4,
             strokeCap: StrokeCap.round,
             color: isCurrent ? clockColor(secondsLeft) : dark,
             backgroundColor: const Color(0x73060A20),
@@ -253,18 +315,31 @@ class PlayerPanel extends StatelessWidget {
     );
   }
 
+  /// A gold bar that fills up towards the trophy.
   Widget _buildProgress() {
     final goal = this.goal;
     if (goal == null) return const SizedBox.shrink();
-    return Semantics(
-      label: 'Progress to goal',
-      child: LinearProgressIndicator(
-        value: (player.netWorth / goal).clamp(0.0, 1.0),
-        minHeight: 8,
-        borderRadius: BorderRadius.circular(8),
-        color: AppColors.gold,
-        backgroundColor: const Color(0x73060A20),
-      ),
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            label: 'Progress to goal',
+            child: LinearProgressIndicator(
+              value: (player.netWorth / goal).clamp(0.0, 1.0),
+              minHeight: _isWide ? 9 : 7,
+              borderRadius: BorderRadius.circular(9),
+              color: AppColors.gold,
+              backgroundColor: const Color(0x40FFFFFF),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Icon(
+          Icons.emoji_events_rounded,
+          size: _isWide ? 16 : 13,
+          color: AppColors.gold,
+        ),
+      ],
     );
   }
 }

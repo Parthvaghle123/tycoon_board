@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +13,7 @@ import 'package:tycoon_board/features/game/presentation/widgets/auction_dialog.d
 import 'package:tycoon_board/features/game/presentation/widgets/board_tile_view.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/chance_dialog.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/city_dialogs.dart';
+import 'package:tycoon_board/features/game/presentation/widgets/game_board.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/jail_dialog.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/player_panel.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/start_bonus_badge.dart';
@@ -77,6 +81,12 @@ Future<void> passTime(WidgetTester tester, Duration duration) async {
   }
 }
 
+/// Centres of START, "?", JAIL and AUCTION on the screen.
+List<Offset> cornersOf(WidgetTester tester) => [
+  for (final index in const [0, 7, 14, 21])
+    tester.getCenter(find.byType(BoardTileView).at(index)),
+];
+
 /// Rolls a seven and, when that leads to "?", confirms the card.
 Future<void> rollSeven(WidgetTester tester) async {
   await tester.tap(find.text('Roll'));
@@ -99,15 +109,88 @@ void main() {
     tester,
   ) async {
     await openGame(tester, QuickPlayMode.twoPlayers);
-    Offset at(int index) =>
-        tester.getCenter(find.byType(BoardTileView).at(index));
+    // The board swings into place.
+    await passTime(tester, const Duration(milliseconds: 1500));
+    final [start, chance, jail, auction] = cornersOf(tester);
 
-    expect(at(0).dx, at(7).dx);
-    expect(at(0).dy, greaterThan(at(7).dy));
-    expect(at(7).dy, at(14).dy);
-    expect(at(14).dx, greaterThan(at(7).dx));
-    expect(at(14).dx, at(21).dx);
-    expect(at(21).dy, at(0).dy);
+    expect(start.dy, closeTo(auction.dy, 0.1));
+    expect(chance.dy, closeTo(jail.dy, 0.1));
+    expect(start.dy, greaterThan(chance.dy));
+    expect(auction.dx, greaterThan(start.dx));
+    // The far side looks smaller.
+    expect(jail.dx - chance.dx, lessThan(auction.dx - start.dx));
+  });
+
+  group('the board', () {
+    testWidgets('spins on after a fling, then stops', (tester) async {
+      await openGame(tester, QuickPlayMode.twoPlayers);
+      await passTime(tester, const Duration(milliseconds: 1500));
+      await tester.fling(find.byType(GameBoard), const Offset(-60, 0), 600);
+      await tester.pump();
+      final released = cornersOf(tester)[0];
+      await passTime(tester, const Duration(seconds: 4));
+      final rested = cornersOf(tester)[0];
+      expect((rested - released).distance, greaterThan(20));
+      await passTime(tester, const Duration(seconds: 1));
+      expect(cornersOf(tester)[0], rested);
+    });
+
+    testWidgets('turns all the way round, with readable tiles', (tester) async {
+      await openGame(tester, QuickPlayMode.twoPlayers);
+      await passTime(tester, const Duration(milliseconds: 1500));
+      final [_, chance, jail, _] = cornersOf(tester);
+      expect(find.byTooltip('Reset view'), findsNothing);
+
+      // Half a turn, without a fling at the end.
+      final size = tester.getSize(find.byType(GameBoard)).width;
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(GameBoard)),
+      );
+      await finger.moveBy(const Offset(-kTouchSlop, 0));
+      await finger.moveBy(Offset(-size * math.pi / 2.4, 0));
+      await tester.pump(const Duration(seconds: 1));
+      await finger.up();
+      await passTime(tester, const Duration(seconds: 1));
+      final [turnedStart, _, _, turnedAuction] = cornersOf(tester);
+      expect((turnedAuction - chance).distance, lessThan(size * 0.12));
+      expect((turnedStart - jail).distance, lessThan(size * 0.12));
+
+      // The top of a tile is still its upper side.
+      expect(
+        tester.getCenter(find.text(r'$350').first).dy,
+        lessThan(tester.getCenter(find.text('HONG\nKONG')).dy),
+      );
+      await tester.tap(find.text('RIO'));
+      await passTime(tester, const Duration(milliseconds: 500));
+      expect(find.byType(CityDetailsDialog), findsOneWidget);
+      expect(find.text('Rio'), findsWidgets);
+      await tester.tap(find.byTooltip('Close'));
+      await passTime(tester, const Duration(milliseconds: 500));
+
+      await tester.tap(find.byTooltip('Reset view'));
+      await passTime(tester, const Duration(seconds: 1));
+      expect((cornersOf(tester)[1] - chance).distance, lessThan(1));
+      expect(find.byTooltip('Reset view'), findsNothing);
+    });
+
+    testWidgets('tilts, also where the page can scroll', (tester) async {
+      tester.view
+        ..physicalSize = const Size(320, 480)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await openGame(tester, QuickPlayMode.twoPlayers);
+      await passTime(tester, const Duration(milliseconds: 1500));
+      double depth() => cornersOf(tester)[0].dy - cornersOf(tester)[1].dy;
+      final before = depth();
+      final top = tester.getTopLeft(find.byType(GameBoard));
+      await tester.dragFrom(
+        tester.getCenter(find.byType(GameBoard)),
+        const Offset(0, -80),
+      );
+      await tester.pump();
+      expect(depth(), lessThan(before * 0.9));
+      expect(tester.getTopLeft(find.byType(GameBoard)), top);
+    });
   });
 
   testWidgets('rolling moves the pawn and passes the turn', (tester) async {

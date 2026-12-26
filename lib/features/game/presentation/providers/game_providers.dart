@@ -148,14 +148,12 @@ class GameController extends Notifier<GameState> {
   }
 
   Future<void> _playTurn() async {
-    final rollDie = ref.read(dieProvider);
-
-    state = state.copyWith(phase: TurnPhase.rolling);
-    for (var i = 0; i < 8; i++) {
-      state = state.copyWith(die: rollDie());
-      await _wait(80);
-    }
-    await _wait(350);
+    state = state.copyWith(
+      phase: TurnPhase.rolling,
+      die: ref.read(dieProvider)(),
+    );
+    // The die tumbles for most of this time, and then lies still.
+    await _wait(1250);
 
     final steps = state.die;
     state = state.copyWith(phase: TurnPhase.moving);
