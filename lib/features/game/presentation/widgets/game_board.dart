@@ -189,7 +189,7 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
         lift:
             math.sin(_walk.value * math.pi) *
             math.min((_to[i] - _from[i]).distance * 0.4, 0.09),
-        height: _cell * (_sharing(i).length == 1 ? 0.92 : 0.74),
+        height: _cell * (_sharing(i).length == 1 ? 1.3 : 1.05),
       ),
   ];
 
@@ -204,6 +204,7 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
         (
           center: _centerOf(index),
           color: BoardTileView.colorOf(tile, game.ownerOf(index)),
+          type: tile.type,
         ),
     ];
 
@@ -263,6 +264,8 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
                       painter: BoardPiecesPainter(
                         camera: camera,
                         pawns: _pawns(),
+                        tiles: tiles,
+                        tileWidth: _tileWidth,
                         tileHeight: _tileHeight,
                       ),
                     ),

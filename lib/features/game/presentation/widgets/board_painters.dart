@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/player_pawn.dart';
+import '../../domain/board_tile.dart';
 import 'bank_painter.dart';
 import 'board_camera.dart';
+import 'pawn_model.dart';
 import 'scene_canvas.dart';
+import 'tile_models.dart';
 
-/// Where a tile is, and the colour of its sides.
-typedef TileBlock = ({Offset center, Color color});
+/// Where a tile is, the colour of its sides, and what kind it is.
+typedef TileBlock = ({Offset center, Color color, TileType type});
 
 /// A pawn on the board, [lift] above its tile while it hops.
 typedef PawnPlace = ({int playerIndex, Offset at, double lift, double height});
@@ -96,46 +99,60 @@ class BoardBasePainter extends CustomPainter {
   bool shouldRepaint(BoardBasePainter oldDelegate) => true;
 }
 
-/// Everything that stands on the board: the bank and the pawns.
+/// Everything that stands on the board: the bank, the models on the tiles and
+/// the pawns.
 class BoardPiecesPainter extends CustomPainter {
   const BoardPiecesPainter({
     required this.camera,
     required this.pawns,
+    required this.tiles,
+    required this.tileWidth,
     required this.tileHeight,
   });
 
   final BoardCamera camera;
   final List<PawnPlace> pawns;
+  final List<TileBlock> tiles;
+  final double tileWidth;
   final double tileHeight;
 
   @override
   void paint(Canvas canvas, Size size) {
-    double nearness(PawnPlace pawn) =>
-        camera.nearness((pawn.at.dx, pawn.at.dy, 0));
-    final sorted = [...pawns]
-      ..sort((a, b) => nearness(a).compareTo(nearness(b)));
+    final scene = SceneCanvas(canvas, camera);
+    double nearness(Offset at) => camera.nearness((at.dx, at.dy, 0));
 
-    // The bank is at the centre, where the nearness is 0.
-    for (final pawn in sorted.where((pawn) => nearness(pawn) < 0)) {
-      _paintPawn(canvas, pawn);
-    }
-    BankModel(SceneCanvas(canvas, camera)).paint();
-    for (final pawn in sorted.where((pawn) => nearness(pawn) >= 0)) {
-      _paintPawn(canvas, pawn);
+    final pieces = <({double nearness, VoidCallback paint})>[
+      // The bank is at the centre.
+      (nearness: 0, paint: BankModel(scene).paint),
+      for (final tile in tiles)
+        if (TileModels.has(tile.type))
+          (
+            // Pawns on the tile stand in front of its model.
+            nearness: nearness(tile.center) - tileWidth / 2,
+            paint: () => TileModels.paint(
+              scene,
+              tile.type,
+              center: tile.center,
+              ground: tileHeight,
+              tileWidth: tileWidth,
+            ),
+          ),
+      for (final pawn in pawns)
+        (nearness: nearness(pawn.at), paint: () => _paintPawn(canvas, pawn)),
+    ]..sort((a, b) => a.nearness.compareTo(b.nearness));
+    for (final piece in pieces) {
+      piece.paint();
     }
   }
 
-  void _paintPawn(Canvas canvas, PawnPlace pawn) {
-    final foot = (pawn.at.dx, pawn.at.dy, tileHeight + pawn.lift);
-    final position = camera.project(foot);
-    canvas
-      ..save()
-      ..translate(position.dx, position.dy)
-      // The drawing of a pawn is 66 tall.
-      ..scale(camera.scaleAt(foot) * pawn.height / 66);
-    paintPawn(canvas, playerColors[pawn.playerIndex]);
-    canvas.restore();
-  }
+  void _paintPawn(Canvas canvas, PawnPlace pawn) =>
+      PawnModel(canvas, camera).paint(
+        at: pawn.at,
+        ground: tileHeight,
+        lift: pawn.lift,
+        height: pawn.height,
+        colors: playerColors[pawn.playerIndex],
+      );
 
   @override
   bool shouldRepaint(BoardPiecesPainter oldDelegate) => true;

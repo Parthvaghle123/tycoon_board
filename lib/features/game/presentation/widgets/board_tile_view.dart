@@ -4,9 +4,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/player_pawn.dart';
 import '../../domain/board_tile.dart';
 import 'city_colors.dart';
-import 'utility_icons.dart';
 
-/// One square of the board, drawn to fill its cell of [size].
+/// The flat top of one square of the board, drawn to fill its cell of [size].
+/// It leaves room for the 3D model that stands on some tiles.
 class BoardTileView extends StatelessWidget {
   const BoardTileView({
     super.key,
@@ -176,9 +176,6 @@ class BoardTileView extends StatelessWidget {
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(size * 0.1),
                         ),
-                  child: FittedBox(
-                    child: _TileIcon(type: tile.type, size: size),
-                  ),
                 ),
               ),
               Expanded(
@@ -229,9 +226,7 @@ class BoardTileView extends StatelessWidget {
 
     return Column(
       children: [
-        Expanded(
-          child: _TileIcon(type: tile.type, size: size),
-        ),
+        const Spacer(),
         name,
         SizedBox(height: size * 0.08),
       ],
@@ -257,68 +252,4 @@ class BoardTileView extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _TileIcon extends StatelessWidget {
-  const _TileIcon({required this.type, required this.size});
-
-  final TileType type;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, light, dark) = switch (type) {
-      TileType.harbor => (
-        utilityIcons[TileType.harbor]!,
-        const Color(0xFF3F9BF0),
-        const Color(0xFFE8692B),
-      ),
-      TileType.railway => (
-        utilityIcons[TileType.railway]!,
-        const Color(0xFFF0584A),
-        const Color(0xFFA81C24),
-      ),
-      TileType.airport => (
-        utilityIcons[TileType.airport]!,
-        const Color(0xFFFFA94A),
-        const Color(0xFFE0671C),
-      ),
-      TileType.electricity => (
-        utilityIcons[TileType.electricity]!,
-        const Color(0xFFFFD54F),
-        const Color(0xFFF09A12),
-      ),
-      TileType.jail => (
-        Icons.local_police_rounded,
-        const Color(0xFF5AA9F7),
-        const Color(0xFF1F5FBF),
-      ),
-      _ => (
-        Icons.gavel_rounded,
-        const Color(0xFF9A5A2E),
-        const Color(0xFF55290F),
-      ),
-    };
-    final iconSize = size * 0.56;
-
-    return Center(
-      child: Stack(
-        children: [
-          Transform.translate(
-            offset: Offset(0, size * 0.035),
-            child: Icon(icon, size: iconSize, color: const Color(0x4D1B2145)),
-          ),
-          ShaderMask(
-            shaderCallback: (bounds) => LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [light, dark],
-              stops: const [0.35, 0.8],
-            ).createShader(bounds),
-            child: Icon(icon, size: iconSize, color: Colors.white),
-          ),
-        ],
-      ),
-    );
-  }
 }

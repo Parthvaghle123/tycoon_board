@@ -53,6 +53,9 @@ class BoardCamera {
   /// How near a point is to the viewer, seen along the ground.
   double nearness(Point3 point) => point.$1 * _sinYaw + point.$2 * _cosYaw;
 
+  /// Grows with the distance from the viewer.
+  double distanceTo(Point3 point) => _perspective(point);
+
   double _perspective(Point3 point) =>
       1 - (nearness(point) * _sinTilt + point.$3 * _cosTilt) / _distance;
 
