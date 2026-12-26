@@ -32,7 +32,7 @@ Future<GameState Function()> openAuction(
   List<GamePlayer> players, {
   QuickPlayMode mode = QuickPlayMode.threePlayers,
 }) async {
-  final GameSetup setup = (mode: mode, rounds: 20, netWorthGoal: 7000);
+  final GameSetup setup = GameSetup(mode: mode, rounds: 20, netWorthGoal: 7000);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [

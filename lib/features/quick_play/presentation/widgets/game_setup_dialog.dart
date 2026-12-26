@@ -8,6 +8,7 @@ import '../../../../core/widgets/primary_button.dart';
 import '../../../game/domain/game_setup.dart';
 import '../../domain/quick_play_mode.dart';
 import 'setup_option.dart';
+import 'setup_section.dart';
 
 /// Asks for the number of rounds and the net worth goal. Closes with the
 /// chosen [GameSetup], or with null when dismissed.
@@ -27,11 +28,14 @@ class _GameSetupDialogState extends State<GameSetupDialog> {
   int? _rounds = roundOptions.first;
   int _goal = netWorthGoalOptions.first;
 
-  void _start() => Navigator.pop<GameSetup>(context, (
-    mode: widget.mode,
-    rounds: _rounds,
-    netWorthGoal: _hasGoal ? _goal : null,
-  ));
+  void _start() => Navigator.pop(
+    context,
+    GameSetup(
+      mode: widget.mode,
+      rounds: _rounds,
+      netWorthGoal: _hasGoal ? _goal : null,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +46,7 @@ class _GameSetupDialogState extends State<GameSetupDialog> {
         children: [
           _ModeSummary(mode: widget.mode),
           const SizedBox(height: 16),
-          _Section(
+          SetupSection(
             icon: Icons.flag_rounded,
             title: 'Select Rounds',
             options: [
@@ -57,7 +61,7 @@ class _GameSetupDialogState extends State<GameSetupDialog> {
           ),
           if (_hasGoal) ...[
             const SizedBox(height: 14),
-            _Section(
+            SetupSection(
               icon: Icons.emoji_events_rounded,
               title: 'Net Worth Goal',
               options: [
@@ -110,58 +114,6 @@ class _ModeSummary extends StatelessWidget {
             ),
           const SizedBox(width: 12),
           Text(mode.title, style: Theme.of(context).textTheme.titleLarge),
-        ],
-      ),
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section({
-    required this.icon,
-    required this.title,
-    required this.options,
-  });
-
-  final IconData icon;
-  final String title;
-  final List<Widget> options;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-      decoration: BoxDecoration(
-        color: const Color(0x66090C2C),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0x33FFFFFF)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: AppColors.gold, size: 24),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final (index, option) in options.indexed) ...[
-                if (index > 0) const SizedBox(width: 8),
-                Expanded(child: option),
-              ],
-            ],
-          ),
         ],
       ),
     );

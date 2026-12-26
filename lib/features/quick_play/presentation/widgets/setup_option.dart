@@ -10,6 +10,7 @@ class SetupOption extends StatelessWidget {
     required this.label,
     required this.isSelected,
     required this.onTap,
+    this.picture,
   });
 
   /// Large text; an infinity sign when null.
@@ -17,6 +18,9 @@ class SetupOption extends StatelessWidget {
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
+
+  /// Shown above the text.
+  final Widget? picture;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +37,7 @@ class SetupOption extends StatelessWidget {
         children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            height: 72,
+            height: picture == null ? 72 : 126,
             margin: const EdgeInsets.only(bottom: 5),
             decoration: BoxDecoration(
               borderRadius: radius,
@@ -71,6 +75,8 @@ class SetupOption extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: Column(
                         children: [
+                          if (picture case final picture?)
+                            SizedBox(height: 54, child: picture),
                           if (value case final value?)
                             Text(
                               value,

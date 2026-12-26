@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tycoon_board/core/theme/app_theme.dart';
 import 'package:tycoon_board/core/widgets/face_emoji.dart';
+import 'package:tycoon_board/features/game/domain/game_setup.dart';
 import 'package:tycoon_board/features/game/domain/game_state.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/game_dialogs.dart';
 import 'package:tycoon_board/features/quick_play/domain/quick_play_mode.dart';
@@ -12,7 +13,11 @@ Future<void> pumpResult(WidgetTester tester, List<GamePlayer> players) async {
       theme: AppTheme.dark,
       home: GameOverDialog(
         game: GameState(
-          setup: (mode: QuickPlayMode.ai, rounds: 20, netWorthGoal: 3000),
+          setup: GameSetup(
+            mode: QuickPlayMode.ai,
+            rounds: 20,
+            netWorthGoal: 3000,
+          ),
           players: players,
           phase: TurnPhase.finished,
         ),

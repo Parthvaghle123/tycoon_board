@@ -9,5 +9,37 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.uid == uid;
     }
+
+    // Online games. Whoever knows the code can join.
+    match /rooms/{code} {
+      function isPlayer() {
+        return request.auth != null && request.auth.uid in
+          get(/databases/$(database)/documents/rooms/$(code)).data.players;
+      }
+
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && code.matches('^[0-9]{6}$')
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.playerCount in [2, 3, 4]
+        && request.resource.data.players.keys().hasOnly([request.auth.uid]);
+      // Players only change their own seat.
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['players'])
+        && request.resource.data.players.diff(resource.data.players)
+          .affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.players.size() <= resource.data.playerCount;
+      allow delete: if request.auth != null
+        && resource.data.hostId == request.auth.uid;
+
+      // What has been played cannot be changed any more.
+      match /moves/{index} {
+        allow read: if isPlayer();
+        allow create: if isPlayer()
+          && request.resource.data.by == request.auth.uid
+          && index == string(request.resource.data.index);
+      }
+    }
   }
 }

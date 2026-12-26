@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tycoon_board/features/game/domain/game_setup.dart';
 import 'package:tycoon_board/features/game/domain/board_tile.dart';
 import 'package:tycoon_board/features/game/domain/game_state.dart';
 import 'package:tycoon_board/features/quick_play/domain/quick_play_mode.dart';
@@ -11,7 +12,11 @@ List<int> citiesOf(CityGroup group) => [
 ];
 
 GameState stateWith(GamePlayer first, [GamePlayer? second]) => GameState(
-  setup: (mode: QuickPlayMode.twoPlayers, rounds: null, netWorthGoal: 7000),
+  setup: GameSetup(
+    mode: QuickPlayMode.twoPlayers,
+    rounds: null,
+    netWorthGoal: 7000,
+  ),
   players: [
     first,
     second ?? const GamePlayer(name: 'B'),
@@ -69,7 +74,7 @@ void main() {
 
     test('the richest of the others wins', () {
       final end = GameState(
-        setup: (
+        setup: GameSetup(
           mode: QuickPlayMode.threePlayers,
           rounds: null,
           netWorthGoal: 7000,

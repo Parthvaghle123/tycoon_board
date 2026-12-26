@@ -201,6 +201,7 @@ class GameState {
     this.chanceCard,
     this.auction,
     this.secondsLeft = turnSeconds,
+    this.left = const {},
   });
 
   /// Time people have to make their choices in one turn.
@@ -228,12 +229,32 @@ class GameState {
   /// Time the current player has left.
   final int secondsLeft;
 
+  /// Players who have left an online game.
+  final Set<int> left;
+
   GamePlayer get currentPlayer => players[currentIndex];
 
-  /// The richest players who are not bankrupt: one winner, or several when it
+  /// The only player who can do something now.
+  int get activeIndex =>
+      phase == TurnPhase.auction ? auction!.activeIndex : currentIndex;
+
+  /// Whether the people holding this phone play for the player at [index].
+  bool isLocal(int index) {
+    final match = setup.match;
+    return !players[index].isAi &&
+        (match == null || match.viewerIndex == index);
+  }
+
+  /// Whether the people holding this phone may roll now.
+  bool get canRollHere => canRoll && isLocal(currentIndex);
+
+  /// The richest players who are still there and not bankrupt: one winner, or several when it
   /// is a draw. Empty when a solo player is bankrupt.
   List<GamePlayer> get leaders {
-    final solvent = players.where((player) => !player.isBankrupt).toList();
+    final solvent = [
+      for (final (index, player) in players.indexed)
+        if (!player.isBankrupt && !left.contains(index)) player,
+    ];
     if (solvent.isEmpty) return const [];
     final best = solvent.map((player) => player.netWorth).reduce(math.max);
     return [
@@ -246,12 +267,17 @@ class GameState {
     final leaders = this.leaders;
     if (leaders.isEmpty) return GameResult.lose;
     if (leaders.length > 1) return GameResult.draw;
-    return leaders.single.isAi ? GameResult.lose : GameResult.win;
+    return isLocal(players.indexOf(leaders.single))
+        ? GameResult.win
+        : GameResult.lose;
   }
 
   /// The player whose debt has ended the game, if any.
   GamePlayer? get bankruptPlayer =>
       players.where((player) => player.isBankrupt).firstOrNull;
+
+  /// Whether an online game is over because only one player is still there.
+  bool get isDeserted => left.isNotEmpty && left.length >= players.length - 1;
 
   /// Whether somebody is worth enough to win the game.
   bool get isGoalReached {
@@ -341,6 +367,7 @@ class GameState {
     ChanceCard? chanceCard,
     Auction? auction,
     int? secondsLeft,
+    Set<int>? left,
   }) => GameState(
     setup: setup,
     players: players ?? this.players,
@@ -352,6 +379,7 @@ class GameState {
     chanceCard: chanceCard ?? this.chanceCard,
     auction: auction ?? this.auction,
     secondsLeft: secondsLeft ?? this.secondsLeft,
+    left: left ?? this.left,
   );
 
   GameState _withPlayers(Map<int, GamePlayer> changed, {GameEvent? event}) =>
@@ -486,6 +514,7 @@ class GameState {
       die: die,
       phase: players[next].isJailed ? TurnPhase.jailed : TurnPhase.ready,
       event: staysOn ? const RollAgain() : null,
+      left: left,
     );
   }
 }

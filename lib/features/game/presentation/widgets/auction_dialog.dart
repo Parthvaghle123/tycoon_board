@@ -92,7 +92,7 @@ class _AuctionDialogState extends ConsumerState<AuctionDialog> {
                     onAddItem: () => _addItem(game),
                   ),
                 ),
-              if (!game.auctionPlayer.isAi) ...[
+              if (game.isLocal(game.auction!.activeIndex)) ...[
                 const SizedBox(height: 16),
                 PrimaryButton(
                   label: game.isHostActive ? 'Cancel Auction' : 'Cancel',
@@ -122,6 +122,10 @@ class _Banner extends StatelessWidget {
     final hasOffers = game.auction!.offers.length > 1;
     final (title, detail) = switch (player) {
       GamePlayer(isAi: true) => ('The robot is thinking…', 'Please wait.'),
+      _ when !game.isLocal(game.auction!.activeIndex) => (
+        'Choosing…',
+        'Please wait.',
+      ),
       _ when game.isHostChoosing && hasOffers => (
         'Choose a trade',
         'Tap Trade next to the box you want.',
@@ -307,11 +311,12 @@ class _PlayerSeat extends StatelessWidget {
       return AddItemSlot(
         key: ValueKey('add-item-$index'),
         // Nobody can add something for another player, or for the robot.
-        onTap: _isActive && !game.players[index].isAi ? onAddItem : null,
+        onTap: _isActive && game.isLocal(index) ? onAddItem : null,
       );
     }
 
-    final canTrade = game.canTradeWith(index) && !game.currentPlayer.isAi;
+    final canTrade =
+        game.canTradeWith(index) && game.isLocal(game.currentIndex);
     return Row(
       children: [
         Expanded(

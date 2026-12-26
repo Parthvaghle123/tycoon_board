@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tycoon_board/core/theme/app_theme.dart';
+import 'package:tycoon_board/features/game/domain/game_setup.dart';
 import 'package:tycoon_board/features/game/domain/board_tile.dart';
 import 'package:tycoon_board/features/game/domain/game_state.dart';
 import 'package:tycoon_board/features/game/presentation/pages/game_page.dart';
@@ -30,7 +31,7 @@ Future<GameState Function()> openGame(
   int? rounds = 20,
   int? cash,
 }) async {
-  final setup = (
+  final setup = GameSetup(
     mode: mode,
     rounds: rounds,
     netWorthGoal: mode == QuickPlayMode.onePlayer ? null : 3000,
@@ -768,7 +769,7 @@ void main() {
       int round = 1,
       int at = 1,
     }) => GameState(
-      setup: (
+      setup: GameSetup(
         mode: QuickPlayMode.twoPlayers,
         rounds: rounds,
         netWorthGoal: 3000,

@@ -16,6 +16,7 @@ class HomeDashboard extends ConsumerWidget {
     required this.user,
     required this.onComingSoon,
     required this.onQuickPlay,
+    required this.onMultiplayer,
     required this.onProfile,
     required this.onSettings,
   });
@@ -30,6 +31,7 @@ class HomeDashboard extends ConsumerWidget {
   /// Called with the name of a feature that is not built yet.
   final ValueChanged<String> onComingSoon;
   final VoidCallback onQuickPlay;
+  final VoidCallback onMultiplayer;
   final VoidCallback onProfile;
   final VoidCallback onSettings;
 
@@ -110,7 +112,7 @@ class HomeDashboard extends ConsumerWidget {
             subtitle: 'Play with Friends',
             style: GameCardStyle.blue,
             height: height,
-            onTap: () => onComingSoon('Multiplayer'),
+            onTap: onMultiplayer,
           ),
         ),
         const SizedBox(height: _gap),

@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_message.dart';
 import '../../../../core/widgets/night_background.dart';
 import '../../../auth/domain/app_user.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../multiplayer/presentation/pages/multiplayer_page.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
 import '../../../profile/presentation/providers/stats_providers.dart';
 import '../../../quick_play/presentation/pages/quick_play_page.dart';
@@ -43,6 +44,11 @@ class HomePage extends ConsumerWidget {
                     onQuickPlay: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const QuickPlayPage(),
+                      ),
+                    ),
+                    onMultiplayer: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => MultiplayerPage(user: user),
                       ),
                     ),
                     onProfile: () => Navigator.of(context).push(

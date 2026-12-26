@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:tycoon_board/features/game/domain/game_setup.dart';
 import 'package:tycoon_board/core/theme/app_theme.dart';
 import 'package:tycoon_board/core/widgets/game_card.dart';
 import 'package:tycoon_board/features/game/presentation/pages/game_page.dart';
@@ -82,11 +83,14 @@ void main() {
       await tester.tap(find.text('Start Game'));
       // The debug game soon opens a popup, so there is no settling here.
       await passTransition(tester);
-      expect(tester.widget<GamePage>(find.byType(GamePage)).setup, (
-        mode: mode,
-        rounds: null,
-        netWorthGoal: hasGoal ? 7000 : null,
-      ));
+      expect(
+        tester.widget<GamePage>(find.byType(GamePage)).setup,
+        GameSetup(
+          mode: mode,
+          rounds: null,
+          netWorthGoal: hasGoal ? 7000 : null,
+        ),
+      );
 
       await tester.tap(find.byTooltip('Leave game'));
       await passTransition(tester);

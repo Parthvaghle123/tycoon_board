@@ -31,7 +31,14 @@ class TurnControls extends StatelessWidget {
     return switch (game.phase) {
       TurnPhase.ready => (
         player.name == 'You' ? 'Your turn' : "${player.name}'s turn",
-        _eventText ?? (player.isAi ? 'Getting ready…' : 'Roll the dice'),
+        _eventText ??
+            switch (null) {
+              _ when game.canRollHere => 'Roll the dice',
+              _ when game.left.contains(game.currentIndex) =>
+                'Has left the game',
+              _ when player.isAi => 'Getting ready…',
+              _ => 'Waiting for their roll',
+            },
       ),
       TurnPhase.rolling => (player.name, 'Rolling…'),
       TurnPhase.moving => (
@@ -117,11 +124,11 @@ class TurnControls extends StatelessWidget {
                   SizedBox(height: isRoomy ? 10 : 8),
                   AnimatedOpacity(
                     duration: const Duration(milliseconds: 200),
-                    opacity: game.canRoll ? 1 : 0.45,
+                    opacity: game.canRollHere ? 1 : 0.45,
                     child: PrimaryButton(
                       label: 'Roll',
                       icon: Icons.casino_rounded,
-                      onPressed: game.canRoll ? onRoll : null,
+                      onPressed: game.canRollHere ? onRoll : null,
                     ),
                   ),
                 ],
@@ -151,7 +158,9 @@ class TurnControls extends StatelessWidget {
         // Glows while the player may roll.
         boxShadow: [
           BoxShadow(
-            color: AppColors.gold.withValues(alpha: game.canRoll ? 0.55 : 0),
+            color: AppColors.gold.withValues(
+              alpha: game.canRollHere ? 0.55 : 0,
+            ),
             blurRadius: 16,
           ),
         ],

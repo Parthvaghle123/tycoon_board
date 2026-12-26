@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:tycoon_board/features/game/domain/game_setup.dart';
 import 'package:tycoon_board/core/theme/app_theme.dart';
 import 'package:tycoon_board/features/auth/domain/app_user.dart';
 import 'package:tycoon_board/features/game/domain/game_state.dart';
@@ -17,7 +18,7 @@ import 'package:tycoon_board/features/quick_play/domain/quick_play_mode.dart';
 import '../../helpers/pump_app.dart';
 
 GameState finished(QuickPlayMode mode, List<int> cash) => GameState(
-  setup: (mode: mode, rounds: 20, netWorthGoal: null),
+  setup: GameSetup(mode: mode, rounds: 20, netWorthGoal: null),
   phase: TurnPhase.finished,
   players: [
     for (final (index, amount) in cash.indexed)

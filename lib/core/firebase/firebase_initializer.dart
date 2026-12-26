@@ -3,9 +3,11 @@ import 'package:flutter/foundation.dart';
 
 /// Connects the app to Firebase.
 ///
-/// Android reads its configuration from `android/app/google-services.json`.
-/// Other platforms are not registered in Firebase yet, so they are skipped.
+/// Android reads its configuration from `android/app/google-services.json`, and
+/// iOS from `ios/Runner/GoogleService-Info.plist`. Other platforms are not
+/// registered in Firebase yet, so they are skipped.
 Future<void> initializeFirebase() async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  const platforms = [TargetPlatform.android, TargetPlatform.iOS];
+  if (kIsWeb || !platforms.contains(defaultTargetPlatform)) return;
   await Firebase.initializeApp();
 }

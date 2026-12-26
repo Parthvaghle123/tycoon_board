@@ -173,7 +173,7 @@ class CityDetailsDialog extends StatelessWidget {
             level: level,
           ),
           const SizedBox(height: 16),
-          if (game.canRoll && game.canUpgrade(tileIndex))
+          if (game.canRollHere && game.canUpgrade(tileIndex))
             PrimaryButton(
               label: 'Upgrade ${formatMoney(group.upgradeCost(level + 1))}',
               icon: Icons.arrow_upward_rounded,

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tycoon_board/core/theme/app_theme.dart';
+import 'package:tycoon_board/features/game/domain/game_setup.dart';
 import 'package:tycoon_board/features/game/domain/game_state.dart';
 import 'package:tycoon_board/features/game/presentation/widgets/city_dialogs.dart';
 import 'package:tycoon_board/features/quick_play/domain/quick_play_mode.dart';
@@ -12,7 +13,7 @@ Future<void> pumpOffer(WidgetTester tester, GamePlayer player) async {
       theme: AppTheme.dark,
       home: CityOfferDialog(
         game: GameState(
-          setup: (
+          setup: GameSetup(
             mode: QuickPlayMode.twoPlayers,
             rounds: 20,
             netWorthGoal: 3000,

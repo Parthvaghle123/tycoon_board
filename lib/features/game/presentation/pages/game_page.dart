@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -40,7 +41,9 @@ class GamePage extends ConsumerWidget {
       context: context,
       builder: (_) => const LeaveGameDialog(),
     );
-    if ((leave ?? false) && context.mounted) Navigator.pop(context);
+    if (!(leave ?? false) || !context.mounted) return;
+    unawaited(setup.match?.leave());
+    Navigator.pop(context);
   }
 
   /// Asks the current player about the tile they have landed on.
@@ -59,10 +62,9 @@ class GamePage extends ConsumerWidget {
         _ => CityOfferDialog(game: game, clock: clock),
       },
     );
-    if (!context.mounted) return;
-    ref
-        .read(gameControllerProvider(setup).notifier)
-        .decide(accept: accepted ?? false);
+    // The game has closed the popup, because the time ran out.
+    if (accepted == null || !context.mounted) return;
+    ref.read(gameControllerProvider(setup).notifier).decide(accept: accepted);
   }
 
   Future<void> _showCity(
@@ -112,9 +114,15 @@ class GamePage extends ConsumerWidget {
     final provider = gameControllerProvider(setup);
     final game = ref.watch(provider);
     ref.listen(provider, (previous, next) {
+      // While this page fades out, its popups would close the pages below.
+      if (!(ModalRoute.of(context)?.isActive ?? false)) return;
       if (next.phase == previous?.phase) return;
       const withPopup = [TurnPhase.deciding, TurnPhase.chance];
-      if (withPopup.contains(previous?.phase) && next.secondsLeft <= 0) {
+      // The answer may also have come from another phone, after the time.
+      if (previous != null &&
+          withPopup.contains(previous.phase) &&
+          previous.isLocal(previous.currentIndex) &&
+          (next.secondsLeft <= 0 || setup.match != null)) {
         _closePopups(context);
       }
       if (previous?.phase == TurnPhase.auction) _closePopups(context);
@@ -125,7 +133,9 @@ class GamePage extends ConsumerWidget {
           builder: (_) => AuctionDialog(setup: setup),
         );
       }
-      if (withPopup.contains(next.phase)) _showOffer(context, ref, next);
+      if (withPopup.contains(next.phase) && next.isLocal(next.currentIndex)) {
+        _showOffer(context, ref, next);
+      }
       if (next.phase == TurnPhase.finished) {
         onFinished?.call(next);
         _showResult(context, ref, next);

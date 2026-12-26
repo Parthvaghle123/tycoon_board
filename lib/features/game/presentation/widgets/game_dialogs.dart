@@ -41,7 +41,8 @@ class LeaveGameDialog extends StatelessWidget {
   );
 }
 
-/// Final standings. Closes with true to play again, false to leave.
+/// Final standings. Closes with true to play again, false to leave. An online
+/// game cannot be played again.
 class GameOverDialog extends StatelessWidget {
   const GameOverDialog({super.key, required this.game});
 
@@ -56,6 +57,7 @@ class GameOverDialog extends StatelessWidget {
 
   /// Why the game has ended before its last round.
   String? get _reason {
+    if (game.isDeserted) return 'Everyone else has left the game';
     if (game.bankruptPlayer case final player?) {
       return player.name == 'You'
           ? 'Your cash fell to ${formatMoney(player.cash)}'
@@ -102,12 +104,14 @@ class GameOverDialog extends StatelessWidget {
                     : game.leaders.contains(player),
               ),
             const SizedBox(height: 10),
-            PrimaryButton(
-              label: 'Play Again',
-              icon: Icons.replay_rounded,
-              onPressed: () => Navigator.pop(context, true),
-            ),
-            const SizedBox(height: 10),
+            if (game.setup.match == null) ...[
+              PrimaryButton(
+                label: 'Play Again',
+                icon: Icons.replay_rounded,
+                onPressed: () => Navigator.pop(context, true),
+              ),
+              const SizedBox(height: 10),
+            ],
             PrimaryButton(
               label: 'Exit',
               icon: Icons.logout_rounded,
