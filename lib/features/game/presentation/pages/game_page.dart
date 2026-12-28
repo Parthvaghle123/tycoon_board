@@ -11,6 +11,7 @@ import '../../domain/game_setup.dart';
 import '../../domain/game_state.dart';
 import '../providers/game_providers.dart';
 import '../widgets/auction_dialog.dart';
+import '../widgets/bonus_flight.dart';
 import '../widgets/chance_dialog.dart';
 import '../widgets/city_dialogs.dart';
 import '../widgets/game_board.dart';
@@ -193,25 +194,44 @@ class GamePage extends ConsumerWidget {
     );
     final isRoomy = available.height - _fixedHeight - boardSize >= _roomyExtra;
 
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        SizedBox(
-          width: width,
-          child: GameHeader(game: game, onLeave: () => _confirmLeave(context)),
-        ),
-        SizedBox(width: width, child: _buildPlayers(game, isRoomy)),
-        GameBoard(game: game, size: boardSize, onCityTap: onCityTap),
-        Container(
-          width: width,
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-          child: TurnControls(game: game, isRoomy: isRoomy, onRoll: onRoll),
-        ),
-      ],
+    return BonusFlight(
+      game: game,
+      builder: (keys, flight) => Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          SizedBox(
+            width: width,
+            child: GameHeader(
+              game: game,
+              onLeave: () => _confirmLeave(context),
+            ),
+          ),
+          SizedBox(
+            width: width,
+            child: _buildPlayers(game, isRoomy, keys.players, flight),
+          ),
+          GameBoard(
+            key: keys.board,
+            game: game,
+            size: boardSize,
+            onCityTap: onCityTap,
+          ),
+          Container(
+            width: width,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            child: TurnControls(game: game, isRoomy: isRoomy, onRoll: onRoll),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildPlayers(GameState game, bool isRoomy) {
+  Widget _buildPlayers(
+    GameState game,
+    bool isRoomy,
+    List<GlobalKey> keys,
+    Animation<double> flight,
+  ) {
     final layout = !isRoomy
         ? PlayerPanelLayout.compact
         : game.players.length <= 2
@@ -225,15 +245,21 @@ class GamePage extends ConsumerWidget {
           for (final (index, player) in game.players.indexed) ...[
             if (index > 0) const SizedBox(width: 8),
             Expanded(
-              child: PlayerPanel(
+              child: BonusReceiver(
+                key: keys[index],
+                flight: flight,
+                isReceiving: index == game.currentIndex,
                 player: player,
-                playerIndex: index,
-                goal: game.setup.netWorthGoal,
-                isCurrent: index == game.currentIndex,
-                secondsLeft: index == game.currentIndex
-                    ? game.secondsLeft
-                    : GameState.turnSeconds,
-                layout: layout,
+                builder: (player) => PlayerPanel(
+                  player: player,
+                  playerIndex: index,
+                  goal: game.setup.netWorthGoal,
+                  isCurrent: index == game.currentIndex,
+                  secondsLeft: index == game.currentIndex
+                      ? game.secondsLeft
+                      : GameState.turnSeconds,
+                  layout: layout,
+                ),
               ),
             ),
           ],

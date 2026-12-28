@@ -67,6 +67,7 @@ class GameController extends Notifier<GameState> {
       _timer?.cancel();
       _clock?.cancel();
     });
+    listenSelf(_onStateChanged);
     _startClock();
     if (_match case final match?) _connect(match);
     final mode = setup.mode;
@@ -86,6 +87,17 @@ class GameController extends Notifier<GameState> {
                 GamePlayer(name: _nameOf(i), cash: mode.startingCash),
             ],
     );
+  }
+
+  /// Sounds once when money moves, also when it goes from one player to another.
+  void _onStateChanged(GameState? previous, GameState next) {
+    // A phone that is catching up in an online game stays silent.
+    if (previous == null || _played < _moves.length) return;
+    for (final (index, player) in next.players.indexed) {
+      if (player.cash != previous.players[index].cash) {
+        return GameSounds.play(GameSound.coin);
+      }
+    }
   }
 
   String _nameOf(int index) {

@@ -7,7 +7,13 @@ import '../constants/app_assets.dart';
 
 enum GameSound {
   /// Tapping any button.
+  button(AppAssets.buttonSound),
+
+  /// A step of a pawn.
   tap(AppAssets.tapSound),
+
+  /// A player gets or pays money.
+  coin(AppAssets.coinSound),
 
   /// Throwing the die. Its knocks fall on the bounces of the die's animation.
   dice(AppAssets.diceSound);
@@ -82,13 +88,13 @@ abstract final class GameSounds {
     }
   }
 
-  /// Adds the tap sound to what a button does. Null, for a disabled button, stays
+  /// Adds the button sound to what a button does. Null, for a disabled button, stays
   /// null.
   static VoidCallback? onTap(VoidCallback? action) => action == null
       ? null
       : () {
           // First, so that the switch for the sounds already counts.
           action();
-          play(GameSound.tap);
+          play(GameSound.button);
         };
 }

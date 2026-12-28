@@ -592,6 +592,37 @@ void main() {
     expect(find.byType(StartBonusBadge), findsNothing);
   });
 
+  testWidgets('the START bonus counts up on the card of the player', (
+    tester,
+  ) async {
+    final game = await openGame(tester, QuickPlayMode.twoPlayers, die: 4);
+    int shownCash() =>
+        tester.widget<PlayerPanel>(find.byType(PlayerPanel).first).player.cash;
+
+    for (var turn = 0; turn < 12; turn++) {
+      await tester.tap(find.text('Roll'));
+      await passTime(tester, const Duration(milliseconds: 2200));
+      if (find.text('Pass').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Pass'));
+      }
+      await passTime(tester, const Duration(seconds: 2));
+    }
+    await tester.tap(find.text('Roll'));
+    while (game().players[0].position != 0) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final before = game().players[0].cash - GamePlayer.startBonus;
+    await tester.pump();
+    expect(shownCash(), before);
+
+    await passTime(tester, const Duration(milliseconds: 900));
+    expect(shownCash(), greaterThan(before));
+    expect(shownCash(), lessThan(before + GamePlayer.startBonus));
+
+    await passTime(tester, const Duration(milliseconds: 500));
+    expect(shownCash(), before + GamePlayer.startBonus);
+  });
+
   group('jail', () {
     /// Rolls until player 1 is on JAIL; player 2 is one roll behind.
     Future<GameState Function()> openAtJail(WidgetTester tester) async {
@@ -938,6 +969,29 @@ void main() {
 
     await passTime(tester, const Duration(seconds: 2));
     expect(sounds.where((sound) => sound == GameSound.tap), hasLength(3));
+  });
+
+  testWidgets('coins sound once whenever money moves', (tester) async {
+    final sounds = <GameSound>[];
+    GameSounds.debugOnPlay = sounds.add;
+    addTearDown(() => GameSounds.debugOnPlay = null);
+    int coins() => sounds.where((sound) => sound == GameSound.coin).length;
+
+    final game = await openGame(tester, QuickPlayMode.twoPlayers, die: 3);
+    await tester.tap(find.text('Roll'));
+    await passTime(tester, const Duration(milliseconds: 2500));
+    expect(coins(), 0);
+
+    await tester.tap(find.textContaining('Buy'));
+    await passTime(tester, const Duration(seconds: 2));
+    expect(game().ownerOf(3), 0);
+    expect(coins(), 1);
+
+    // Rent goes from one player to the other.
+    await tester.tap(find.text('Roll'));
+    await passTime(tester, const Duration(seconds: 4));
+    expect(game().players[1].cash, lessThan(GamePlayer.startingCash));
+    expect(coins(), 2);
   });
 
   for (final size in const [Size(320, 568), Size(844, 390), Size(1024, 1366)]) {

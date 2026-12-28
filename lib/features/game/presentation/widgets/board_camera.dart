@@ -117,47 +117,31 @@ class BoardCamera {
   }
 
   /// Lays a square widget, [width] pixels wide, on the board at height [z].
-  Matrix4 surface(double width, double z) {
-    // Each row gives a coordinate as a * x + b * y + c on the board.
-    final w = (
-      -_sinYaw * _sinTilt / _distance,
-      -_cosYaw * _sinTilt / _distance,
-      1 - z * _cosTilt / _distance,
-    );
-    (double, double, double) row(double a, double b, double c, double origin) =>
-        (
-          a * _scale + w.$1 * origin,
-          b * _scale + w.$2 * origin,
-          c * _scale + w.$3 * origin,
-        );
-    final x = row(_cosYaw, -_sinYaw, 0, _origin.dx);
-    final y = row(
-      _sinYaw * _cosTilt,
-      _cosYaw * _cosTilt,
-      -z * _sinTilt,
-      _origin.dy,
-    );
-    // The widget starts at its top left corner, the board at its centre.
-    double constant((double, double, double) row) =>
-        row.$3 - (row.$1 + row.$2) / 2;
+  Matrix4 surface(double width, double z) =>
+      // The widget starts at its top left corner, the board at its centre.
+      plane((-0.5, -0.5, z), (1 / width, 0, 0), (0, 1 / width, 0));
 
-    return Matrix4(
-      x.$1 / width,
-      y.$1 / width,
-      0,
-      w.$1 / width, //
-      x.$2 / width,
-      y.$2 / width,
-      0,
-      w.$2 / width, //
-      0,
-      0,
-      1,
-      0, //
-      constant(x),
-      constant(y),
-      0,
-      constant(w),
-    );
+  /// Lays a drawing on a flat surface. Its origin is at [origin], and [right]
+  /// and [down] are where one pixel of it leads.
+  Matrix4 plane(Point3 origin, Point3 right, Point3 down) {
+    // Where a point or a step leads, before the division by the perspective,
+    // which only a point starts at 1.
+    List<double> column(Point3 of, double one) {
+      final near = nearness(of);
+      final w = one - (near * _sinTilt + of.$3 * _cosTilt) / _distance;
+      return [
+        (of.$1 * _cosYaw - of.$2 * _sinYaw) * _scale + w * _origin.dx,
+        (near * _cosTilt - of.$3 * _sinTilt) * _scale + w * _origin.dy,
+        0,
+        w,
+      ];
+    }
+
+    return Matrix4.fromList([
+      ...column(right, 0),
+      ...column(down, 0),
+      ...[0, 0, 1, 0],
+      ...column(origin, 1),
+    ]);
   }
 }
