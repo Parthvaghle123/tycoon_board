@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/player_pawn.dart';
 import '../../domain/board_tile.dart';
-import 'bank_painter.dart';
 import 'board_camera.dart';
+import 'board_park.dart';
 import 'pawn_model.dart';
 import 'scene_canvas.dart';
 import 'tile_models.dart';
@@ -60,20 +61,24 @@ class BoardBasePainter extends CustomPainter {
         outline,
         -thickness,
         -thickness * 0.3,
-        const Color(0xFF7F90B5),
+        AppColors.buttonEdge,
         hasTop: false,
       )
       ..block(
         outline,
         -thickness * 0.3,
         0,
-        const Color(0xFFDDE5F4),
-        topColor: const Color(0xFFF1F4FB),
+        const Color(0xFFEDB63C),
+        topColor: AppColors.buttonRim,
       )
+      ..polygon([
+        for (final point in roundedSquare(Offset.zero, 0.98, 0.037))
+          (point.dx, point.dy, 0),
+      ], const Color(0xFF26377F))
       ..polygon([
         for (final point in roundedSquare(Offset.zero, centerWidth, 0.02))
           (point.dx, point.dy, 0),
-      ], const Color(0xFF8FB3D1))
+      ], AppColors.buttonRim)
       ..polygon([
         for (final point in roundedSquare(
           Offset.zero,
@@ -81,14 +86,14 @@ class BoardBasePainter extends CustomPainter {
           0.016,
         ))
           (point.dx, point.dy, 0),
-      ], const Color(0xFFB9D4E8));
+      ], const Color(0xFF5DAF45));
 
     for (final tile in tiles) {
       scene.block(
         roundedSquare(tile.center, tileWidth, tileWidth * 0.1),
         0,
         tileHeight,
-        Color.lerp(tile.color, Colors.black, 0.22)!,
+        Color.lerp(tile.color, const Color(0xFF17204F), 0.3)!,
         hasTop: false,
       );
     }
@@ -99,7 +104,7 @@ class BoardBasePainter extends CustomPainter {
   bool shouldRepaint(BoardBasePainter oldDelegate) => true;
 }
 
-/// Everything that stands on the board: the bank, the models on the tiles and
+/// Everything that stands on the board: the park with the bank, the models on the tiles and
 /// the pawns.
 class BoardPiecesPainter extends CustomPainter {
   const BoardPiecesPainter({
@@ -122,8 +127,8 @@ class BoardPiecesPainter extends CustomPainter {
     double nearness(Offset at) => camera.nearness((at.dx, at.dy, 0));
 
     final pieces = <({double nearness, VoidCallback paint})>[
-      // The bank is at the centre.
-      (nearness: 0, paint: BankModel(scene).paint),
+      // The park is at the centre.
+      (nearness: 0, paint: BoardPark(scene).paint),
       for (final tile in tiles)
         if (TileModels.has(tile.type))
           (

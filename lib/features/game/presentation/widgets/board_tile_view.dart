@@ -4,6 +4,7 @@ import '../../../../core/audio/game_sounds.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/player_pawn.dart';
 import '../../domain/board_tile.dart';
+import '../../domain/game_state.dart';
 
 /// The flat top of one square of the board, drawn to fill its cell of [size].
 /// It leaves room for the 3D model that stands on some tiles.
@@ -36,7 +37,13 @@ class BoardTileView extends StatelessWidget {
   /// Main colour of a tile, which its sides on the board have too.
   static Color colorOf(BoardTile tile, int? ownerIndex) {
     if (ownerIndex != null) return playerColors[ownerIndex].$2;
-    return Colors.white;
+    return switch (tile.type) {
+      TileType.start => const Color(0xFF0E9384),
+      TileType.chance => AppColors.purple,
+      TileType.jail => const Color(0xFF52638F),
+      TileType.auction => const Color(0xFFB8407F),
+      _ => Colors.white,
+    };
   }
 
   @override
@@ -58,10 +65,7 @@ class BoardTileView extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * 0.1),
         child: switch (tile.type) {
           TileType.city => _buildCity(),
-          _ when tile.type.isCorner => ColoredBox(
-            color: colorOf(tile, null),
-            child: _buildCorner(),
-          ),
+          _ when tile.type.isCorner => _buildCorner(),
           _ => _buildUtility(),
         },
       ),
@@ -87,9 +91,11 @@ class BoardTileView extends StatelessWidget {
               flex: 36,
               child: Container(
                 width: double.infinity,
-                color: colorOf(tile, owner),
+                color: owner == null
+                    ? const Color(0xFFDCE6FA)
+                    : colorOf(tile, owner),
                 child: owner == null
-                    ? _label('\$${tile.price}', textColor, 0.24)
+                    ? _label('\$${tile.price}', textColor, 0.25)
                     : _buildRent(),
               ),
             ),
@@ -99,14 +105,14 @@ class BoardTileView extends StatelessWidget {
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: colorOf(tile, owner),
-                  border: Border(
-                    top: BorderSide(
-                      color: owner == null
-                          ? const Color(0xFFD5DEE9)
-                          : Colors.white,
-                      width: owner == null ? 1 : size * 0.04,
-                    ),
-                  ),
+                  border: owner == null
+                      ? null
+                      : Border(
+                          top: BorderSide(
+                            color: Colors.white,
+                            width: size * 0.04,
+                          ),
+                        ),
                 ),
                 child: level == 0
                     ? name
@@ -187,44 +193,51 @@ class BoardTileView extends StatelessWidget {
   }
 
   Widget _buildCorner() {
-    // The chance corner is a plain question-mark card, as on the design.
-    if (tile.type == TileType.chance) {
-      return Center(
-        child: Container(
-          width: size * 0.66,
-          height: size * 0.76,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: const Color(0xFFDDE5F1),
-            borderRadius: BorderRadius.circular(size * 0.14),
-            border: Border.all(color: Colors.white, width: 1.5),
-            boxShadow: const [
-              BoxShadow(color: Color(0x40000000), blurRadius: 2),
+    final name = _label(tile.name.toUpperCase(), Colors.white, 0.2);
+    return DecoratedBox(
+      // A thin frame sets the corners apart from what can be bought.
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          colors: [
+            Color.lerp(colorOf(tile, null), Colors.white, 0.28)!,
+            colorOf(tile, null),
+          ],
+        ),
+      ),
+      child: Container(
+        margin: EdgeInsets.all(size * 0.05),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.07),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.55),
+            width: size * 0.015,
+          ),
+        ),
+        child: switch (tile.type) {
+          TileType.chance => Center(
+            child: _label('?', AppColors.buttonRim, 0.8),
+          ),
+          TileType.start => Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _label('START', Colors.white, 0.25),
+              _label(
+                'GET \$${GamePlayer.startBonus}',
+                AppColors.buttonRim,
+                0.2,
+              ),
             ],
           ),
-          child: _label('?', const Color(0xFF37415C), 0.6),
-        ),
-      );
-    }
-
-    final name = Container(
-      width: double.infinity,
-      height: size * 0.3,
-      margin: EdgeInsets.symmetric(horizontal: size * 0.05),
-      decoration: BoxDecoration(
-        color: const Color(0xFF7C8AA5),
-        borderRadius: BorderRadius.circular(size),
+          // The model stands above the name.
+          _ => Column(
+            children: [
+              const Spacer(),
+              name,
+              SizedBox(height: size * 0.05),
+            ],
+          ),
+        },
       ),
-      child: _label(tile.name.toUpperCase(), Colors.white, 0.2),
-    );
-    if (tile.type == TileType.start) return Center(child: name);
-
-    return Column(
-      children: [
-        const Spacer(),
-        name,
-        SizedBox(height: size * 0.08),
-      ],
     );
   }
 

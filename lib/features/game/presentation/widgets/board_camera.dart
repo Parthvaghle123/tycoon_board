@@ -19,7 +19,8 @@ class BoardCamera {
   }) : _cosYaw = math.cos(yaw),
        _sinYaw = math.sin(yaw),
        _cosTilt = math.cos(tilt),
-       _sinTilt = math.sin(tilt) {
+       _sinTilt = math.sin(tilt),
+       _distance = _eyeDistance {
     var bounds = Rect.fromPoints(_projectRaw(_extent.first), Offset.zero);
     for (final point in _extent) {
       final at = _projectRaw(point);
@@ -38,13 +39,29 @@ class BoardCamera {
     _origin = view.center(this.pan) - bounds.center * _scale;
   }
 
+  /// The view of [outer] on a model in the middle of the board, one unit of
+  /// which is [size] on the board.
+  BoardCamera.onModel(BoardCamera outer, double size)
+    : yaw = outer.yaw,
+      tilt = outer.tilt,
+      zoom = outer.zoom,
+      _cosYaw = outer._cosYaw,
+      _sinYaw = outer._sinYaw,
+      _cosTilt = outer._cosTilt,
+      _sinTilt = outer._sinTilt,
+      _distance = outer._distance / size {
+    pan = outer.pan;
+    _scale = outer._scale * size;
+    _origin = outer._origin;
+  }
+
   static const minTilt = 0.12;
   static const maxTilt = 1.0;
   static const minZoom = 0.7;
   static const maxZoom = 3.0;
 
   /// From the eye to the centre of the board.
-  static const _distance = 2.6;
+  static const _eyeDistance = 2.6;
 
   /// What has to stay in view: the board, and the pawns on its corners.
   static final List<Point3> _extent = [
@@ -68,6 +85,9 @@ class BoardCamera {
   final double _sinYaw;
   final double _cosTilt;
   final double _sinTilt;
+
+  /// [_eyeDistance] in the units of this camera.
+  final double _distance;
   late final double _scale;
   late final Offset _origin;
 

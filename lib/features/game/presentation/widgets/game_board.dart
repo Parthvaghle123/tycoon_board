@@ -262,7 +262,7 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
         lift:
             math.sin(_walk.value * math.pi) *
             math.min((_to[i] - _from[i]).distance * 0.4, 0.09),
-        height: _cell * (_sharing(i).length == 1 ? 1.3 : 1.05),
+        height: _cell * (_sharing(i).length == 1 ? 1.2 : 0.95),
       ),
   ];
 

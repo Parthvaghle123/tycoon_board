@@ -29,7 +29,7 @@ class BankModel {
   static const _stepsOut = 0.036;
 
   // Heights.
-  static const _plaza = 0.012;
+  static const _plaza = 0.0;
   static const _floor = 0.036;
   static const _beam = 0.152;
   static const _cornice = 0.222;
@@ -63,20 +63,10 @@ class BankModel {
       )..layout();
 
   void paint() {
-    _ground();
     final visible = [
       for (var side = 0; side < 4; side++)
         if (_isVisible(side)) side,
     ];
-
-    // What stands at a corner is in front of the bank when either of the sides
-    // that meet there can be seen.
-    bool isInFront(double x, double y) =>
-        visible.contains(y > 0 ? 0 : 2) || visible.contains(x > 0 ? 1 : 3);
-    const corners = [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)];
-    for (final (x, y) in corners) {
-      if (!isInFront(x, y)) _coins(x, y);
-    }
 
     for (var step = 0; step < 3; step++) {
       const height = (_floor - _plaza) / 3;
@@ -102,10 +92,6 @@ class BankModel {
     }
     _slab(_eavesOut, _cornice, _eaves, _stone);
     _gable();
-
-    for (final (x, y) in corners) {
-      if (isInFront(x, y)) _coins(x, y);
-    }
   }
 
   /// Distance of a wall from the centre.
@@ -148,29 +134,6 @@ class BankModel {
         color,
         topColor: top,
       );
-
-  void _ground() {
-    _scene.block(
-      roundedSquare(Offset.zero, 0.61, 0.03),
-      0,
-      _plaza,
-      const Color(0xFF8C98B4),
-      topColor: const Color(0xFFCBD3E3),
-    );
-    // Lawns on both sides of the way to each entrance.
-    for (final (x, y) in const [(1, 1), (-1, 1), (-1, -1), (1, -1)]) {
-      _scene.block(
-        [
-          for (final corner in roundedSquare(Offset.zero, 1, 0.12))
-            Offset(x * 0.188 + corner.dx * 0.19, y * 0.247 + corner.dy * 0.074),
-        ],
-        _plaza,
-        _plaza + 0.005,
-        const Color(0xFF63A537),
-        topColor: const Color(0xFF86C84A),
-      );
-    }
-  }
 
   void _panel(
     int side,
@@ -382,38 +345,6 @@ class BankModel {
       _disc(side, _eavesOut, z, 0.032, _darkGold);
       _disc(side, _eavesOut, z, 0.027, _gold);
       _write(_dollar, side, out: _eavesOut, z: z, size: 0.052);
-    }
-  }
-
-  /// Piles of gold coins at a corner of the plaza.
-  void _coins(double x, double y) {
-    final piles = [
-      (Offset(x * 0.262, y * 0.236), 5),
-      (Offset(x * 0.226, y * 0.254), 3),
-    ];
-    double nearness(Offset at) => _scene.camera.nearness((at.dx, at.dy, 0));
-    piles.sort((a, b) => nearness(a.$1).compareTo(nearness(b.$1)));
-    for (final (center, count) in piles) {
-      for (var coin = 0; coin < count; coin++) {
-        final bottom = _plaza + 0.005 + coin * 0.009;
-        _scene.block(
-          [
-            for (var i = 0; i < 20; i++)
-              center + Offset.fromDirection(i * math.pi / 10, 0.019),
-          ],
-          bottom,
-          bottom + 0.009,
-          coin.isEven ? const Color(0xFFF5B21F) : _darkGold,
-          topColor: _gold,
-        );
-      }
-      final top = _plaza + 0.005 + count * 0.009;
-      _scene.polygon([
-        for (var i = 0; i < 20; i++)
-          switch (center + Offset.fromDirection(i * math.pi / 10, 0.012)) {
-            Offset(:final dx, :final dy) => (dx, dy, top),
-          },
-      ], const Color(0xFFFFE07A));
     }
   }
 }
