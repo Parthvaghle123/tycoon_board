@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/button_sound.dart';
 import 'ribbon_panel.dart';
 
 /// Gold-framed popup with a ribbon title. Show it with [showDialog].
@@ -73,7 +74,8 @@ class _CloseButton extends StatelessWidget {
     ),
     child: IconButton(
       tooltip: 'Close',
-      onPressed: onPressed,
+      enableFeedback: false,
+      onPressed: ButtonSound.on(onPressed),
       icon: const Icon(Icons.close_rounded, color: Colors.white),
     ),
   );

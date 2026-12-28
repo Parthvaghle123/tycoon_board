@@ -8,6 +8,7 @@ import '../features/auth/presentation/providers/auth_providers.dart';
 import '../features/home/presentation/pages/home_page.dart';
 import '../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../features/onboarding/presentation/providers/onboarding_providers.dart';
+import '../features/settings/presentation/providers/button_sound_provider.dart';
 import '../features/splash/presentation/pages/splash_page.dart';
 
 class TycoonBoardApp extends StatelessWidget {
@@ -58,6 +59,8 @@ class _AppGateState extends ConsumerState<_AppGate> {
     final splash = SplashPage(
       onFinished: () => setState(() => _isSplashOver = true),
     );
+    // Buttons need to know this from the first page on.
+    if (_isStarted) ref.watch(buttonSoundProvider);
     // Watched from the start, so that it loads during the splash screen.
     final auth = _isStarted
         ? ref.watch(authStateProvider)

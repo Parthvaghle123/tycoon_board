@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/button_sound.dart';
 import '../theme/app_colors.dart';
 import 'raised_frame.dart';
 
@@ -104,7 +105,8 @@ class _PrimaryButtonState extends State<PrimaryButton> {
         button: true,
         child: InkWell(
           borderRadius: radius,
-          onTap: widget.onPressed,
+          enableFeedback: false,
+          onTap: ButtonSound.on(widget.onPressed),
           onHighlightChanged: (value) => setState(() => _pressed = value),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),

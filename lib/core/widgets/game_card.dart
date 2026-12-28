@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/button_sound.dart';
 import '../theme/app_colors.dart';
 
 /// The colours of one [GameCard].
@@ -125,7 +126,8 @@ class _GameCardState extends State<GameCard> {
                 child: Semantics(
                   button: true,
                   child: InkWell(
-                    onTap: widget.onTap,
+                    enableFeedback: false,
+                    onTap: ButtonSound.on(widget.onTap),
                     onHighlightChanged: (value) =>
                         setState(() => _pressed = value),
                     child: widget.child,

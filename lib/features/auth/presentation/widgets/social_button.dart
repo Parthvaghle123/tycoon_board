@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/audio/button_sound.dart';
 import '../../../../core/theme/app_colors.dart';
 
 class SocialButton extends StatelessWidget {
@@ -55,7 +56,8 @@ class SocialButton extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             borderRadius: radius,
-            onTap: onPressed,
+            enableFeedback: false,
+            onTap: ButtonSound.on(onPressed),
             child: Container(
               height: 54,
               padding: const EdgeInsets.symmetric(horizontal: 20),

@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/night_background.dart';
@@ -6,26 +7,26 @@ import '../../../../core/widgets/page_header.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/ribbon_panel.dart';
 import '../../../auth/domain/app_user.dart';
+import '../providers/button_sound_provider.dart';
 import '../widgets/account_action_dialog.dart';
 import '../widgets/setting_switch.dart';
 
 /// Sound, reminder and account options. Pops the [AccountAction] the user has
 /// confirmed, which the home page then carries out.
 ///
-/// TODO: The switches are neither saved nor connected to any sound or
-/// notification yet.
-class SettingsPage extends StatefulWidget {
+/// TODO: The switches for music and reminders are neither saved nor connected
+/// to anything yet.
+class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key, required this.user});
 
   final AppUser user;
 
   @override
-  State<SettingsPage> createState() => _SettingsPageState();
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingsPageState extends ConsumerState<SettingsPage> {
   bool _hasMusic = true;
-  bool _hasButtonSound = true;
   bool _hasReminder = false;
 
   Future<void> _ask(AccountAction action) async {
@@ -95,8 +96,9 @@ class _SettingsPageState extends State<SettingsPage> {
         icon: Icons.volume_up_rounded,
         colors: const [Color(0xFF63B4FF), Color(0xFF1F5FD0)],
         label: 'Button Sound',
-        value: _hasButtonSound,
-        onChanged: (value) => setState(() => _hasButtonSound = value),
+        value: ref.watch(buttonSoundProvider),
+        onChanged: (value) =>
+            ref.read(buttonSoundProvider.notifier).set(isOn: value),
       ),
       const SizedBox(height: 10),
       SettingSwitch(

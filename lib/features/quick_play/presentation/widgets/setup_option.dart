@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/audio/button_sound.dart';
 import '../../../../core/theme/app_colors.dart';
 
 /// One 3D choice tile. The selected one is gold with a check mark.
@@ -67,7 +68,8 @@ class SetupOption extends StatelessWidget {
               type: MaterialType.transparency,
               child: InkWell(
                 borderRadius: radius,
-                onTap: onTap,
+                enableFeedback: false,
+                onTap: ButtonSound.on(onTap),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Center(

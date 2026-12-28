@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/audio/button_sound.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/domain/app_user.dart';
 import '../../../auth/presentation/widgets/player_avatar.dart';
@@ -103,7 +104,8 @@ class _NotificationButton extends StatelessWidget {
             style: const ButtonStyle(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            onPressed: onPressed,
+            enableFeedback: false,
+            onPressed: ButtonSound.on(onPressed),
             icon: const Icon(
               Icons.notifications_rounded,
               color: Colors.white,

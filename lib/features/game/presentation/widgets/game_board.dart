@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/audio/button_sound.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/board_tile.dart';
 import '../../domain/game_state.dart';
@@ -416,7 +417,8 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
     right: 0,
     child: IconButton(
       tooltip: 'Reset view',
-      onPressed: _resetView,
+      enableFeedback: false,
+      onPressed: ButtonSound.on(_resetView),
       style: IconButton.styleFrom(
         backgroundColor: AppColors.surface,
         foregroundColor: Colors.white,

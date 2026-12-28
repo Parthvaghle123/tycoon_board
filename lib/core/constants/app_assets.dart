@@ -3,4 +3,5 @@ abstract final class AppAssets {
   static const onboardingMultiplayer = 'assets/onboarding/onboarding_2.png';
   static const onboardingAi = 'assets/onboarding/onboarding_3.png';
   static const trophy = 'assets/trophy.webp';
+  static const tapSound = 'assets/audio/tap.mp3';
 }
