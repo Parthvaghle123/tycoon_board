@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/audio/button_sound.dart';
+import '../../../../core/audio/game_sounds.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/game_popup.dart';
@@ -306,7 +306,7 @@ class BoxDeed extends StatelessWidget {
       button: onTap != null,
       selected: isSelected,
       child: GestureDetector(
-        onTap: ButtonSound.on(onTap),
+        onTap: GameSounds.onTap(onTap),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -389,7 +389,7 @@ class AddItemSlot extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(_slotRadius),
             enableFeedback: false,
-            onTap: ButtonSound.on(onTap),
+            onTap: GameSounds.onTap(onTap),
             child: SizedBox(
               height: 92,
               width: double.infinity,

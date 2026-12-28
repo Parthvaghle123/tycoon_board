@@ -72,7 +72,7 @@ flutter:
   assets:
     - assets/onboarding/
     - assets/trophy.webp
-    - assets/audio/tap.mp3
+    - assets/audio/
 
   fonts:
     - family: Baloo2

@@ -1,19 +1,30 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 
 import '../constants/app_assets.dart';
 
-/// The tap sound of every button. Silent until [load] is done, and in tests.
-abstract final class ButtonSound {
-  /// Whether the player wants to hear it.
+enum GameSound {
+  /// Tapping any button.
+  tap(AppAssets.tapSound),
+
+  /// Throwing the die. Its knocks fall on the bounces of the die's animation.
+  dice(AppAssets.diceSound);
+
+  const GameSound(this.asset);
+
+  final String asset;
+}
+
+/// Plays the sounds of the game. Silent until [load] is done, and in tests.
+abstract final class GameSounds {
+  /// Whether the player wants to hear them.
   static bool isEnabled = true;
 
   /// Called instead of playing, in tests.
   @visibleForTesting
-  static VoidCallback? debugOnPlay;
+  static ValueChanged<GameSound>? debugOnPlay;
 
   /// Low latency first. Some phones refuse it and need the safer output.
   static const _outputs = [
@@ -22,14 +33,16 @@ abstract final class ButtonSound {
   ];
 
   static final _engine = SoLoud.instance;
-  static AudioSource? _source;
+  static final _sources = <GameSound, AudioSource>{};
   static AppLifecycleListener? _lifecycle;
 
   /// Starts the audio engine. The game goes on without sound if that fails.
   static Future<void> load() async {
     try {
       await _start();
-      _source = await _engine.loadAsset(AppAssets.tapSound);
+      for (final sound in GameSound.values) {
+        _sources[sound] = await _engine.loadAsset(sound.asset);
+      }
       // The output takes a moment to wake up, which would delay the sound. So
       // it only sleeps while the app is in the background.
       _engine.setAudioDeviceIdleTimeout(null);
@@ -39,7 +52,7 @@ abstract final class ButtonSound {
             _engine.setAudioDeviceIdleTimeout(const Duration(seconds: 1)),
       );
     } catch (error) {
-      debugPrint('Button sound: $error');
+      debugPrint('Game sounds: $error');
     }
   }
 
@@ -57,25 +70,25 @@ abstract final class ButtonSound {
     }
   }
 
-  static void play() {
+  static void play(GameSound sound) {
     if (!isEnabled) return;
-    debugOnPlay?.call();
-    final source = _source;
+    debugOnPlay?.call(sound);
+    final source = _sources[sound];
     if (source == null) return;
     try {
       _engine.play(source);
     } catch (error) {
-      debugPrint('Button sound: $error');
+      debugPrint('Game sounds: $error');
     }
   }
 
-  /// Adds the sound to what a button does. Null, for a disabled button, stays
+  /// Adds the tap sound to what a button does. Null, for a disabled button, stays
   /// null.
-  static VoidCallback? on(VoidCallback? action) => action == null
+  static VoidCallback? onTap(VoidCallback? action) => action == null
       ? null
       : () {
-          // First, so that the switch for this sound already counts.
+          // First, so that the switch for the sounds already counts.
           action();
-          play();
+          play(GameSound.tap);
         };
 }

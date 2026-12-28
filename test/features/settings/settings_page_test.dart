@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/types.dart';
-import 'package:tycoon_board/core/audio/button_sound.dart';
+import 'package:tycoon_board/core/audio/game_sounds.dart';
 import 'package:tycoon_board/features/auth/domain/auth_failure.dart';
 import 'package:tycoon_board/features/auth/presentation/pages/login_page.dart';
 import 'package:tycoon_board/features/home/presentation/pages/home_page.dart';
@@ -59,10 +59,10 @@ void main() {
     tester,
   ) async {
     var sounds = 0;
-    ButtonSound.debugOnPlay = () => sounds++;
+    GameSounds.debugOnPlay = (_) => sounds++;
     addTearDown(() {
-      ButtonSound.debugOnPlay = null;
-      ButtonSound.isEnabled = true;
+      GameSounds.debugOnPlay = null;
+      GameSounds.isEnabled = true;
     });
     await openSettings(tester);
     // The login button and the card on the home page.
@@ -73,7 +73,7 @@ void main() {
     expect(sounds, 2);
 
     // Restarting the app keeps it off.
-    ButtonSound.isEnabled = true;
+    GameSounds.isEnabled = true;
     await openSettings(tester);
     expect(sounds, 2);
     await tapText(tester, 'Button Sound');

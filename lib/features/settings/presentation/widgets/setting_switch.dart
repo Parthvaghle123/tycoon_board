@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/audio/button_sound.dart';
+import '../../../../core/audio/game_sounds.dart';
 
 /// One option with a 3D switch. A tap anywhere on the row flips it.
 class SettingSwitch extends StatelessWidget {
@@ -32,7 +32,7 @@ class SettingSwitch extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           enableFeedback: false,
-          onTap: ButtonSound.on(() => onChanged(!value)),
+          onTap: GameSounds.onTap(() => onChanged(!value)),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/audio/button_sound.dart';
+import '../../../../core/audio/game_sounds.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/player_pawn.dart';
 import '../../domain/board_tile.dart';
@@ -85,7 +85,7 @@ class BoardTileView extends StatelessWidget {
     return Semantics(
       button: true,
       child: GestureDetector(
-        onTap: ButtonSound.on(onTap),
+        onTap: GameSounds.onTap(onTap),
         child: Column(
           children: [
             // The strip keeps the group's colour, so groups stay readable.
@@ -158,7 +158,7 @@ class BoardTileView extends StatelessWidget {
     return Semantics(
       button: true,
       child: GestureDetector(
-        onTap: ButtonSound.on(onTap),
+        onTap: GameSounds.onTap(onTap),
         child: Container(
           color: colorOf(tile, owner),
           child: Column(

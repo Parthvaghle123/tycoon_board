@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tycoon_board/core/audio/game_sounds.dart';
 import 'package:tycoon_board/core/theme/app_theme.dart';
 import 'package:tycoon_board/features/game/domain/game_setup.dart';
 import 'package:tycoon_board/features/game/domain/board_tile.dart';
@@ -922,6 +923,19 @@ void main() {
       expect(end.phase, TurnPhase.finished);
       expect(end.leaders.single.name, 'B');
     });
+  });
+
+  testWidgets('rolling does not play the tap sound', (tester) async {
+    final sounds = <GameSound>[];
+    GameSounds.debugOnPlay = sounds.add;
+    addTearDown(() => GameSounds.debugOnPlay = null);
+
+    await openGame(tester, QuickPlayMode.twoPlayers);
+    await tester.tap(find.text('Roll'));
+    await passTime(tester, const Duration(seconds: 2));
+
+    expect(sounds, isNot(contains(GameSound.tap)));
+    expect(sounds, contains(GameSound.dice));
   });
 
   for (final size in const [Size(320, 568), Size(844, 390), Size(1024, 1366)]) {

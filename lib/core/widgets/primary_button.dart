@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../audio/button_sound.dart';
+import '../audio/game_sounds.dart';
 import '../theme/app_colors.dart';
 import 'raised_frame.dart';
 
@@ -47,6 +47,7 @@ class PrimaryButton extends StatefulWidget {
     this.width = double.infinity,
     this.icon,
     this.style = PrimaryButtonStyle.blue,
+    this.playSound = true,
   });
 
   /// Height of the raised part, without the edge and shadow below it.
@@ -63,6 +64,9 @@ class PrimaryButton extends StatefulWidget {
   final double width;
   final IconData? icon;
   final PrimaryButtonStyle style;
+
+  /// Whether pressing the button plays the tap sound.
+  final bool playSound;
 
   @override
   State<PrimaryButton> createState() => _PrimaryButtonState();
@@ -106,7 +110,9 @@ class _PrimaryButtonState extends State<PrimaryButton> {
         child: InkWell(
           borderRadius: radius,
           enableFeedback: false,
-          onTap: ButtonSound.on(widget.onPressed),
+          onTap: widget.playSound
+              ? GameSounds.onTap(widget.onPressed)
+              : widget.onPressed,
           onHighlightChanged: (value) => setState(() => _pressed = value),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),

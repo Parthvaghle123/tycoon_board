@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/audio/button_sound.dart';
+import '../../../../core/audio/game_sounds.dart';
 
 /// Green arrow on a city that its owner can upgrade now. It beats gently, so
 /// that it is noticed.
@@ -46,7 +46,7 @@ class _UpgradeBadgeState extends State<UpgradeBadge>
       label: 'Upgrade ${widget.cityName}',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: ButtonSound.on(widget.onTap),
+        onTap: GameSounds.onTap(widget.onTap),
         child: RepaintBoundary(
           child: ScaleTransition(
             scale: _scale,

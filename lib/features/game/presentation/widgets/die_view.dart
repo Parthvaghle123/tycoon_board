@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/audio/game_sounds.dart';
 import 'board_camera.dart';
 
 /// A 3D die with [value] on top. When [isRolling] starts it is thrown: it
@@ -50,6 +51,7 @@ class _DieViewState extends State<DieView> with SingleTickerProviderStateMixin {
       double some() => _random.nextDouble() - 0.5;
       _axes = [(1, some(), some()), (some(), _side, some())];
       _roll.forward(from: 0);
+      GameSounds.play(GameSound.dice);
     } else if (widget.value != oldWidget.value) {
       _to = _Turn.toTop(widget.value);
     }

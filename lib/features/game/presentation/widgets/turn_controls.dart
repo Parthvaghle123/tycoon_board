@@ -126,6 +126,7 @@ class TurnControls extends StatelessWidget {
                       label: 'Roll',
                       icon: Icons.casino_rounded,
                       onPressed: game.canRollHere ? onRoll : null,
+                      playSound: false,
                     ),
                   ),
                 ],

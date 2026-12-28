@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../audio/button_sound.dart';
+import '../audio/game_sounds.dart';
 import 'primary_button.dart';
 import 'raised_frame.dart';
 
@@ -52,7 +52,7 @@ class _GameBackButtonState extends State<GameBackButton> {
                   GameBackButton.radius - GameBackButton.rimWidth,
                 ),
                 enableFeedback: false,
-                onTap: ButtonSound.on(widget.onPressed),
+                onTap: GameSounds.onTap(widget.onPressed),
                 onHighlightChanged: (value) => setState(() => _pressed = value),
                 child: Icon(
                   Icons.arrow_back_rounded,
