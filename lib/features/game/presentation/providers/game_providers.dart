@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/audio/game_sounds.dart';
 import '../../../quick_play/domain/quick_play_mode.dart';
 import '../../domain/board_tile.dart';
 import '../../domain/game_setup.dart';
@@ -325,6 +326,7 @@ class GameController extends Notifier<GameState> {
     state = state.copyWith(phase: TurnPhase.moving);
     for (var i = 0; i < steps; i++) {
       state = state.moveCurrentPlayer();
+      if (_played >= _moves.length) GameSounds.play(GameSound.tap);
       // Leaves time to notice the START bonus.
       await _wait(state.currentPlayer.position == 0 ? 1200 : 220);
     }

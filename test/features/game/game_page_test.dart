@@ -925,17 +925,19 @@ void main() {
     });
   });
 
-  testWidgets('rolling does not play the tap sound', (tester) async {
+  testWidgets('roll tap is silent, then each pawn step taps', (tester) async {
     final sounds = <GameSound>[];
     GameSounds.debugOnPlay = sounds.add;
     addTearDown(() => GameSounds.debugOnPlay = null);
 
-    await openGame(tester, QuickPlayMode.twoPlayers);
+    await openGame(tester, QuickPlayMode.twoPlayers, die: 3);
     await tester.tap(find.text('Roll'));
-    await passTime(tester, const Duration(seconds: 2));
+    await passTime(tester, const Duration(milliseconds: 500));
 
-    expect(sounds, isNot(contains(GameSound.tap)));
-    expect(sounds, contains(GameSound.dice));
+    expect(sounds, [GameSound.dice]);
+
+    await passTime(tester, const Duration(seconds: 2));
+    expect(sounds.where((sound) => sound == GameSound.tap), hasLength(3));
   });
 
   for (final size in const [Size(320, 568), Size(844, 390), Size(1024, 1366)]) {
