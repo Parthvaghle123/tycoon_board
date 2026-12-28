@@ -4,7 +4,6 @@ import '../../../../core/audio/game_sounds.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/player_pawn.dart';
 import '../../domain/board_tile.dart';
-import 'city_colors.dart';
 
 /// The flat top of one square of the board, drawn to fill its cell of [size].
 /// It leaves room for the 3D model that stands on some tiles.
@@ -37,11 +36,7 @@ class BoardTileView extends StatelessWidget {
   /// Main colour of a tile, which its sides on the board have too.
   static Color colorOf(BoardTile tile, int? ownerIndex) {
     if (ownerIndex != null) return playerColors[ownerIndex].$2;
-    return switch (tile.type) {
-      TileType.city => cityGroupColors[tile.group]!.$2,
-      _ when tile.type.isCorner => const Color(0xFFF7F9FD),
-      _ => const Color(0xFFE6F1FA),
-    };
+    return Colors.white;
   }
 
   @override
@@ -74,11 +69,11 @@ class BoardTileView extends StatelessWidget {
   }
 
   Widget _buildCity() {
-    final light = cityGroupColors[tile.group]!.$1;
     final owner = ownerIndex;
+    const textColor = Color(0xFF1F3B57);
     final name = _label(
       tile.name.toUpperCase().replaceAll(' ', '\n'),
-      Colors.white,
+      owner == null ? textColor : Colors.white,
       level > 0 && tile.name.contains(' ') ? 0.17 : 0.21,
     );
 
@@ -88,14 +83,13 @@ class BoardTileView extends StatelessWidget {
         onTap: GameSounds.onTap(onTap),
         child: Column(
           children: [
-            // The strip keeps the group's colour, so groups stay readable.
             Expanded(
               flex: 36,
               child: Container(
                 width: double.infinity,
-                color: light,
+                color: colorOf(tile, owner),
                 child: owner == null
-                    ? _label('\$${tile.price}', Colors.white, 0.24)
+                    ? _label('\$${tile.price}', textColor, 0.24)
                     : _buildRent(),
               ),
             ),
@@ -105,14 +99,14 @@ class BoardTileView extends StatelessWidget {
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: colorOf(tile, owner),
-                  border: owner == null
-                      ? null
-                      : Border(
-                          top: BorderSide(
-                            color: Colors.white,
-                            width: size * 0.04,
-                          ),
-                        ),
+                  border: Border(
+                    top: BorderSide(
+                      color: owner == null
+                          ? const Color(0xFFD5DEE9)
+                          : Colors.white,
+                      width: owner == null ? 1 : size * 0.04,
+                    ),
+                  ),
                 ),
                 child: level == 0
                     ? name
