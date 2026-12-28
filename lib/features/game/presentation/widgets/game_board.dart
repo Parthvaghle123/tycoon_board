@@ -23,6 +23,7 @@ class GameBoard extends StatefulWidget {
     required this.game,
     required this.size,
     required this.onCityTap,
+    this.bonusKey,
   });
 
   final GameState game;
@@ -32,6 +33,9 @@ class GameBoard extends StatefulWidget {
 
   /// Called with the index of the tapped city.
   final ValueChanged<int> onCityTap;
+
+  /// Finds the badge of the START bonus while it is there.
+  final GlobalKey? bonusKey;
 
   @override
   State<GameBoard> createState() => _GameBoardState();
@@ -357,11 +361,13 @@ class _GameBoardState extends State<GameBoard> with TickerProviderStateMixin {
                   Positioned.fill(
                     child: IgnorePointer(
                       child: Padding(
-                        padding: EdgeInsets.all(size * 0.15),
+                        padding: EdgeInsets.all(size * 0.26),
                         child: Center(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: StartBonusBadge(
+                              key: widget.bonusKey,
+                              playerIndex: game.currentIndex,
                               playerName: game.currentPlayer.name,
                             ),
                           ),

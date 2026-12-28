@@ -211,7 +211,7 @@ class GamePage extends ConsumerWidget {
             child: _buildPlayers(game, isRoomy, keys.players, flight),
           ),
           GameBoard(
-            key: keys.board,
+            bonusKey: keys.badge,
             game: game,
             size: boardSize,
             onCityTap: onCityTap,

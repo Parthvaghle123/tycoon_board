@@ -3,18 +3,20 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/game_state.dart';
+import 'bonus_coin.dart';
+import 'start_bonus_badge.dart';
 
 /// Where the coins of the START bonus start, and the cards they can fly to.
-typedef BonusFlightKeys = ({GlobalKey board, List<GlobalKey> players});
+typedef BonusFlightKeys = ({GlobalKey badge, List<GlobalKey> players});
 
-/// Lets coins fly from the board to the card of the player who gets the START
+/// Lets coins fly from the badge to the card of the player who gets the START
 /// bonus. The money counts up on the card as they arrive.
 class BonusFlight extends StatefulWidget {
   const BonusFlight({super.key, required this.game, required this.builder});
 
   final GameState game;
 
-  /// Builds the page below the coins. It puts the keys on the board and on the
+  /// Builds the page below the coins. It puts the keys on the badge and on the
   /// players' cards, and each card in a [BonusReceiver].
   final Widget Function(BonusFlightKeys keys, Animation<double> flight) builder;
 
@@ -32,7 +34,7 @@ class _BonusFlightState extends State<BonusFlight>
   );
   final _overlay = GlobalKey();
   late final BonusFlightKeys _keys = (
-    board: GlobalKey(),
+    badge: GlobalKey(),
     players: [for (final _ in widget.game.players) GlobalKey()],
   );
 
@@ -50,8 +52,14 @@ class _BonusFlightState extends State<BonusFlight>
     final receiver = widget.game.currentIndex;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final from = _centerOf(_keys.board);
-      final to = _centerOf(_keys.players[receiver]);
+      final from = _placeOf(
+        _keys.badge,
+        (size) => size.topCenter(StartBonusBadge.coinCenter),
+      );
+      final to = _placeOf(
+        _keys.players[receiver],
+        (size) => size.center(Offset.zero),
+      );
       if (from != null && to != null) _way = (from, to);
     });
   }
@@ -62,11 +70,11 @@ class _BonusFlightState extends State<BonusFlight>
     super.dispose();
   }
 
-  Offset? _centerOf(GlobalKey key) {
+  Offset? _placeOf(GlobalKey key, Offset Function(Size size) place) {
     final box = key.currentContext?.findRenderObject() as RenderBox?;
     final overlay = _overlay.currentContext?.findRenderObject();
     if (box == null || overlay == null) return null;
-    return box.localToGlobal(box.size.center(Offset.zero), ancestor: overlay);
+    return box.localToGlobal(place(box.size), ancestor: overlay);
   }
 
   @override
@@ -152,20 +160,6 @@ class _CoinsPainter extends CustomPainter {
   final Animation<double> flight;
   final (Offset, Offset)? Function() way;
 
-  static final _dollar = TextPainter(
-    text: const TextSpan(
-      text: r'$',
-      style: TextStyle(
-        fontFamily: 'Baloo2',
-        fontSize: 20,
-        height: 1,
-        fontWeight: FontWeight.w800,
-        color: Color(0xFF9A5206),
-      ),
-    ),
-    textDirection: TextDirection.ltr,
-  )..layout();
-
   @override
   void paint(Canvas canvas, Size size) {
     if (flight.isCompleted) return;
@@ -187,10 +181,11 @@ class _CoinsPainter extends CustomPainter {
     Offset from,
     Offset to,
   ) {
-    // Bursts out of the badge to all sides, then curves to the card.
+    // Bursts upwards out of the big coin, clear of the text on the badge, then
+    // curves to the card.
     final burst = Offset.fromDirection(
-      coin * 2.4,
-      math.max((to - from).distance * 0.45, 70),
+      -math.pi / 2 + (coin * 3 % _Coins.count / (_Coins.count - 1) - 0.5) * 2.4,
+      math.max((to - from).distance * 0.6, 80),
     );
     final t = Curves.easeInOut.transform(progress);
     final u = 1 - t;
@@ -209,24 +204,10 @@ class _CoinsPainter extends CustomPainter {
       ..scale(
         scale * (0.65 + 0.35 * math.cos(progress * 4 * math.pi + coin)),
         scale,
-      )
-      ..drawCircle(
-        const Offset(0, 3),
-        14,
-        Paint()
-          ..color = const Color(0x59000000)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-      )
-      ..drawCircle(Offset.zero, 14, Paint()..color = const Color(0xFFB8690C))
-      ..drawCircle(Offset.zero, 12, Paint()..shader = _gold);
-    _dollar.paint(canvas, Offset(-_dollar.width / 2, -_dollar.height / 2));
+      );
+    BonusCoin.paint(canvas);
     canvas.restore();
   }
-
-  static final _gold = const RadialGradient(
-    center: Alignment(-0.3, -0.4),
-    colors: [Color(0xFFFFF3B0), Color(0xFFFFC93C), Color(0xFFF0A01A)],
-  ).createShader(Rect.fromCircle(center: Offset.zero, radius: 12));
 
   @override
   bool shouldRepaint(_CoinsPainter oldDelegate) => false;
